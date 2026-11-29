@@ -4,20 +4,23 @@
 
 ## 一分钟理解
 
-系统让 **Main 模型负责最终生成**，让 **Base 与领域模型 Domain 的分布差异**修正 Main 当前步的部分候选分数。客户端只与 Gateway 通信；Main 每生成一个 token，就向辅助路径取得稀疏差分，在采样前融合，采样后把实际选中的 token 提交回辅助状态。Domain 不独立写一段答案，也不是三个模型投票。
+系统让 **Main 模型负责最终生成**，让 **Base 与领域模型 Domain 的分布差异**修正 Main 当前步的部分候选分数。客户端只与 Gateway 通信。同一步中，Main 的前向/预取与 Base、Domain 的辅助评分可以重叠；等 Main 分数和稀疏差分都就绪后才融合选词，再把实际选中的 token 提交回三侧状态。Domain 不独立写一段答案，也不是三个模型投票。
 
 ```mermaid
-flowchart LR
+flowchart TB
     C[客户端 / Agent] --> G[Gateway API]
-    G --> M[Main 前向与最终选词]
-    M --> R[辅助请求]
+    G --> P[第 n 步：同一已提交前缀]
+    P --> M[DSX Main 前向 / 预取]
+    P --> R[构造辅助候选树]
     R --> B[Base 评分]
     R --> D[Domain 评分]
-    B --> F[跨 Tokenizer 概率转换与稀疏差分]
-    D --> F
-    F --> M
-    M --> K[提交最终 token，推进三侧状态]
-    K --> G
+    B --> T[跨 Tokenizer 转换与稀疏差分]
+    D --> T
+    M --> F[融合点：等待 Main 分数和差分]
+    T --> F
+    F --> S[选出最终 token]
+    S --> K[提交到 Main / Base / Domain]
+    K --> O[Gateway 返回 token；下一步使用新前缀]
 ```
 
 对可融合候选 `t`，核心关系可以简化为：
