@@ -1,0 +1,25 @@
+From: mm-infer-poc
+Subject: [PATCH 12/22] vllm: classify tree prefills from request state
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Tree attention permits a decode query as wide as the configured speculative
+tree. Its previous split treated every query no wider than that tree as a
+decode, including an initial prefill whose prompt length happened to equal the
+tree row count. Use CommonAttentionMetadata.is_prefilling so short prefills
+remain on the prefill path while actual tree verification remains decode.
+
+--- a/vllm/v1/attention/backends/tree_attn.py
++++ b/vllm/v1/attention/backends/tree_attn.py
+@@ -187,7 +187,11 @@ class TreeAttentionMetadataBuilder(AttentionMetadataBuilder[TreeAttentionMetada
+         decode_threshold = self.tree_attn_bias.shape[0]
+         num_decodes, num_prefills, num_decode_tokens, num_prefill_tokens = (
+             split_decodes_and_prefills(
+-                common_attn_metadata, decode_threshold=decode_threshold
++                common_attn_metadata,
++                decode_threshold=decode_threshold,
++                # A prompt can be shorter than (or equal to) the tree. Use the
++                # explicit scheduler phase instead of query length alone.
++                treat_short_extends_as_decodes=False,
+             )
+         )
+

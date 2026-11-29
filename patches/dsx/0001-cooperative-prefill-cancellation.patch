@@ -1,0 +1,219 @@
+--- a/nvidia/src/gpumodel.rs
++++ b/nvidia/src/gpumodel.rs
+@@ -2548,6 +2548,7 @@
+         let mut s0 = 0;
+         let mut logits = None;
+         while s0 < total {
++            check_cancellation()?;
+             let mut e = (s0 + pb.tmax).min(total);
+             if e < total && total - e < cone {
+                 e = total.saturating_sub(cone).max(s0 + 1);
+@@ -2566,12 +2567,14 @@
+         let total = tokens.len();
+         let mut s0 = 0;
+         while s0 < total {
++            check_cancellation()?;
+             let mut e = (s0 + pb.tmax).min(total);
+             if e < total && total - e < cone {
+                 e = total.saturating_sub(cone).max(s0 + 1);
+             }
+             let _ = self.prefill_pass(pb, &tokens[s0..e], e == total, false, false)?;
+             s0 = e;
++            check_cancellation()?;
+         }
+         // Prefill writes its head output into the prefill-owned buffer. Make
+         // that final row visible to the common device-side candidate gather.
+@@ -2598,3 +2601,40 @@
+ 
+ 
+ }
++
++// A process-local request scope. The marker is written by Gateway without
++// taking the forward IPC lock; checks occur only at safe launch boundaries.
++thread_local! {
++    static CANCEL_MARKER: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
++}
++
++pub fn bind_cancellation(request_id: &str) {
++    let marker = std::env::var_os("MM_INFER_CANCEL_DIR").and_then(|root| {
++        for prefix in ["mm-domain-", "mm-main-"] {
++            if let Some(start) = request_id.find(prefix) {
++                let end = start + prefix.len() + 32;
++                if let Some(key) = request_id.get(start..end) {
++                    if key[prefix.len()..].bytes().all(|b| b.is_ascii_hexdigit()) {
++                        return Some(std::path::PathBuf::from(root).join(key));
++                    }
++                }
++            }
++        }
++        None
++    });
++    CANCEL_MARKER.with(|cell| *cell.borrow_mut() = marker);
++}
++
++pub fn cancellation_marker() -> Option<std::path::PathBuf> {
++    CANCEL_MARKER.with(|cell| cell.borrow().clone())
++}
++
++pub fn set_cancellation_marker(marker: Option<std::path::PathBuf>) {
++    CANCEL_MARKER.with(|cell| *cell.borrow_mut() = marker);
++}
++
++pub fn check_cancellation() -> Result<()> {
++    let cancelled = CANCEL_MARKER.with(|cell| cell.borrow().as_ref().is_some_and(|path| path.exists()));
++    anyhow::ensure!(!cancelled, "MM_INFER_REQUEST_CANCELLED");
++    Ok(())
++}
+--- a/nvidia/src/bin/main-forward-worker.rs
++++ b/nvidia/src/bin/main-forward-worker.rs
+@@ -287,6 +287,10 @@
+             continue;
+         }
+ 
++
++        dsx::gpumodel::bind_cancellation(&request.request_id);
++        let handled = (|| -> Result<()> {
++            dsx::gpumodel::check_cancellation()?;
+         let entries = if request.op.as_deref() == Some("logits_batch") {
+             ensure!(!request.entries.is_empty(), "entries must not be empty");
+             request.entries.iter().map(|entry| (entry.request_id.clone(), entry.token_ids.clone())).collect()
+@@ -305,6 +309,7 @@
+             if !prepare_only {
+                 ensure!(!ids.is_empty(), "candidate_ids must not be empty");
+             }
++            ensure!(request.token_ids.len() < args.ctx, "prefix exceeds physical context");
+             let already_prepared = !request.force_reset && active_candidate.as_ref().is_some_and(|(active_id, active_tokens)| {
+                 active_id == &request.request_id && active_tokens == &request.token_ids
+             });
+@@ -345,6 +350,7 @@
+                 // The previous candidate request left the model at the last
+                 // canonical prefix. Advance only newly committed tokens.
+                 for &token in &request.token_ids[previous_len..] {
++                    dsx::gpumodel::check_cancellation()?;
+                     if candidate_kv_mode == "step" {
+                         gpu_model.step_device(token)?;
+                     } else {
+@@ -405,6 +411,7 @@
+             } else {
+                 active_candidate = None;
+             }
++            dsx::gpumodel::check_cancellation()?;
+             if prepare_only {
+                 let response = Response {
+                     request_id: &request.request_id,
+@@ -421,7 +428,7 @@
+                     main_argmax_logit: None,
+                 };
+                 write_response(&mut stdout, &response)?;
+-                continue;
++                return Ok(());
+             }
+             let (values, norm, main_argmax_id, main_argmax_logit) = gpu_model.read_candidate_logits(&ids)?;
+             let response = Response {
+@@ -439,7 +446,7 @@
+                 main_argmax_logit: Some(main_argmax_logit),
+             };
+             write_response(&mut stdout, &response)?;
+-            continue;
++            return Ok(());
+         }
+         let result = (|| -> Result<Vec<Vec<f32>>> {
+             let mut all_logits = Vec::with_capacity(entries.len());
+@@ -544,6 +551,8 @@
+             Ok(all_logits)
+         })();
+ 
++        let result = result?;
++        let result = Ok::<_, anyhow::Error>(result);
+         let binary_mode = request.binary || request.op.as_deref() == Some("logits_batch");
+         let (response, binary_payload) = match result {
+             Ok(all_logits) => {
+@@ -617,6 +626,27 @@
+         } else {
+             write_response(&mut stdout, &response)?;
+         }
++            Ok(())
++        })();
++        if let Err(error) = handled {
++            active = None;
++            active_candidate = None;
++            gpu_model.reset();
++            if let Some(cached) = candidate_cache.remove(&request.request_id) {
++                cached.state.free(&mut session_cache);
++            }
++            if let Some(cached) = prefix_cache.remove(&request.request_id) {
++                cached.state.free(&mut session_cache);
++            }
++            let response = Response {
++                request_id: &request.request_id, ok: false, token_count: 0,
++                next_token_id: None, logits: None, error: Some(format!("{error:#}")),
++                vocab_size: None, binary_logits: None, candidate_ids: None,
++                candidate_logits: None, log_normalizer: None, main_argmax_logit: None,
++            };
++            write_response(&mut stdout, &response)?;
++        }
++
+     }
+     Ok(())
+ }
+--- a/nvidia/src/gpumodel/prefill.rs
++++ b/nvidia/src/gpumodel/prefill.rs
+@@ -686,8 +686,11 @@
+             let (tx, rx) = std::sync::mpsc::channel();
+             if prefetch {
+                 let hist = &hist;
++                let cancel = super::cancellation_marker();
+                 sc.spawn(move || {
++                    super::set_cancellation_marker(cancel);
+                     for eidx in 0..c.engram_layers.len() {
++                        if super::check_cancellation().is_err() { break; }
+                         if tx.send(engram_gather(m, hist, tn, eidx)).is_err() {
+                             break;
+                         }
+@@ -739,6 +742,10 @@
+         // decoder layer L recomputes the last (n_layers - L) * W tokens: exactly the cone the final token and the
+         // decode windows depend on (each layer's window reaches one window further back than the next layer's)
+         for li in 0..c.n_layers {
++            if let Err(error) = super::check_cancellation() {
++                self.g.sync()?;
++                return Err(error);
++            }
+             let enc = li <= c.cand_layer; // layers 0..=20 see every token
+             if !enc && !last {
+                 break;
+@@ -1369,7 +1376,11 @@
+     let base = hist.len() - tn; // history index of the chunk's first token
+     let per = (c.engram_ngram - 1) * c.engram_heads;
+     let t_h = std::time::Instant::now();
+-    let ids: Vec<u64> = (0..tn).flat_map(|t| m.engram_hashes_for(&hist[..base + t + 1], eidx)).collect();
++    let mut ids = Vec::with_capacity(tn * per);
++    for t in 0..tn {
++        if t % 64 == 0 { super::check_cancellation()?; }
++        ids.extend(m.engram_hashes_for(&hist[..base + t + 1], eidx));
++    }
+     let hash_s = t_h.elapsed().as_secs_f64();
+     let mut uniq: Vec<u64> = ids.clone();
+     uniq.sort_unstable();
+@@ -1379,16 +1390,21 @@
+     let per_thread = uniq.len().div_ceil(nthreads).max(1);
+     std::thread::scope(|sc| {
+         for (chunk, idc) in ubuf.chunks_mut(per_thread * hd).zip(uniq.chunks(per_thread)) {
++            let cancel = super::cancellation_marker();
+             sc.spawn(move || {
++                super::set_cancellation_marker(cancel);
+                 crate::cpu::pool::pin_to_set(&crate::cpu::pool::ALL_CPUS);
+                 for (o, &row) in chunk.chunks_mut(hd).zip(idc) {
++                    if super::check_cancellation().is_err() { break; }
+                     tab.row(row as usize, o);
+                 }
+             });
+         }
+     });
++    super::check_cancellation()?;
+     let mut rows = vec![0f32; tn * per * hd];
+-    for (o, id) in rows.chunks_mut(hd).zip(&ids) {
++    for (i, (o, id)) in rows.chunks_mut(hd).zip(&ids).enumerate() {
++        if i % 64 == 0 { super::check_cancellation()?; }
+         let u = uniq.binary_search(id).unwrap();
+         o.copy_from_slice(&ubuf[u * hd..(u + 1) * hd]);
+     }

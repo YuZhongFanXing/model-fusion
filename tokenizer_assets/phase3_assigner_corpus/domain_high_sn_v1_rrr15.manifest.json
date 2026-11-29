@@ -1,0 +1,29 @@
+{
+  "schema": "phase3.assigner.index.v1",
+  "corpus": "tokenizer_assets/phase3_assigner_corpus/domain_high_sn_v1.bin",
+  "corpus_sha256": "a94bf0b6065f663095d2ac3f2e1f7b5fbfd473f3e9336d8603dc220064bf0969",
+  "corpus_bytes": 41371,
+  "index": "tokenizer_assets/phase3_assigner_corpus/domain_high_sn_v1_rrr15.fm",
+  "index_sha256": "22abab3fd629c9a977ffbca9c9dc69ea6b2e568ba78eb6f289e631dfbd0f2df2",
+  "index_bytes": 29817,
+  "indexed_symbols_with_sentinel": 41372,
+  "implementation": "fmgate.Rrr15",
+  "build_command": "PYTHONPATH=tokenizer_assets/phase3_scripts/revfm .venv/bin/python -c import-fmgate-and-call-Rrr15.build",
+  "validation": {
+    "tokenizer": "/root/my_project/models/model/Qwen3.5-4B",
+    "fast_core": true,
+    "deterministic": true,
+    "normalized": true,
+    "cases": 3,
+    "n_samples": 10,
+    "max_elapsed_ms": 2.7416700031608343,
+    "risk_context_coverage": {
+      "cases": 7,
+      "minimum_match_depth_bytes": 33,
+      "maximum_match_depth_bytes": 64,
+      "all_expected_next_first_bytes_observed": true,
+      "count_per_exact_risk_context": 20,
+      "baseline_expected_next_first_byte_misses": 3
+    }
+  }
+}

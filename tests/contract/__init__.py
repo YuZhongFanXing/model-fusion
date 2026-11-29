@@ -1,0 +1,1 @@
+"""Installed runtime contract tests."""

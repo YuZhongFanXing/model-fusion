@@ -1,0 +1,152 @@
+From: mm-infer-poc
+Subject: [PATCH 10/22] vllm: add collaborative speculative verification hooks
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Allow the Domain target fence to inject Main-authored draft tokens and capture
+the complete K+1 verification logits layout before native rejection sampling.
+Pass speculative metadata through the Main pre-sampling fusion bridge and keep
+the final external token-list override after rejection sampling.
+
+diff --git a/vllm/v1/core/sched/output.py b/vllm/v1/core/sched/output.py
+--- a/vllm/v1/core/sched/output.py
++++ b/vllm/v1/core/sched/output.py
+@@ -256,6 +256,11 @@ class SchedulerOutput:
+     # preventing stale NaN/data from corrupting attention or SSM computation.
+     new_block_ids_to_zero: list[int] | None = None
+ 
++    # Stable bridge identity. These dataclass fields survive the replace()
++    # performed by the ngram_gpu worker before sampling.
++    mm_infer_dispatch_id: int = 0
++    mm_infer_step_id: int = 0
++
+     @classmethod
+     def make_empty(cls) -> "SchedulerOutput":
+         return cls(
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -72,6 +72,7 @@ class _MMInferRequestTarget:
+     target_epoch: int
+     progress_epoch: int = 0
+     minimum_target_epoch: int = 0
++    external_draft_token_ids: tuple[int, ...] = ()
+ 
+ 
+ def _mm_infer_target_token_budget(
+@@ -1803,6 +1804,7 @@ class Scheduler(SchedulerInterface):
+         max_computed_tokens: int,
+         eligible: bool,
+         target_epoch: int,
++        external_draft_token_ids: list[int] | None = None,
+     ) -> dict[str, int | bool]:
+         if not self._mm_infer_target_fence_enabled:
+             raise RuntimeError("mm-infer scheduler target fence is disabled")
+@@ -1812,6 +1814,15 @@ class Scheduler(SchedulerInterface):
+             raise ValueError("max_computed_tokens must be a non-negative integer")
+         if isinstance(target_epoch, bool) or target_epoch < 0:
+             raise ValueError("target_epoch must be a non-negative integer")
++        external_draft = tuple(
++            int(token_id) for token_id in (external_draft_token_ids or ())
++        )
++        if any(token_id < 0 for token_id in external_draft):
++            raise ValueError("external draft token IDs must be non-negative")
++        if external_draft and self.num_spec_tokens <= 0:
++            raise RuntimeError("external draft requires speculative decoding")
++        if external_draft and len(external_draft) > self.num_spec_tokens:
++            raise ValueError("external draft exceeds configured speculative width")
+         current = self._mm_infer_request_targets.get(request_id)
+         if current is not None:
+             if target_epoch < max(current.target_epoch, current.minimum_target_epoch):
+@@ -1820,6 +1831,7 @@ class Scheduler(SchedulerInterface):
+                 if (
+                     max_computed_tokens != current.max_computed_tokens
+                     or bool(eligible) != current.eligible
++                    or external_draft != current.external_draft_token_ids
+                 ):
+                     raise ValueError("scheduler target changed within one epoch")
+                 return self.get_request_target_progress(request_id)
+@@ -1834,7 +1846,9 @@ class Scheduler(SchedulerInterface):
+             target_epoch=target_epoch,
+             progress_epoch=progress_epoch,
+             minimum_target_epoch=minimum_target_epoch,
++            external_draft_token_ids=external_draft,
+         )
++        self.requests[request_id].spec_token_ids = list(external_draft)
+         return self.get_request_target_progress(request_id)
+ 
+     def clear_request_target(self, request_id: str) -> None:
+diff --git a/vllm/v1/worker/mm_infer_phase1_hook.py b/vllm/v1/worker/mm_infer_phase1_hook.py
+--- a/vllm/v1/worker/mm_infer_phase1_hook.py
++++ b/vllm/v1/worker/mm_infer_phase1_hook.py
+@@ -14,6 +14,7 @@ def maybe_apply_phase1_pre_sampling_fusion(
+     scheduler_output: object,
+     input_batch: object,
+     logits: "torch.Tensor",
++    spec_decode_metadata: object | None = None,
+ ) -> "torch.Tensor":
+     """Default-disabled bridge for mm-infer phase-1 Main-side fusion."""
+ 
+@@ -28,6 +29,30 @@ def maybe_apply_phase1_pre_sampling_fusion(
+         scheduler_output=scheduler_output,
+         input_batch=input_batch,
+         logits=logits,
++        spec_decode_metadata=spec_decode_metadata,
++    )
++
++
++def maybe_capture_phase1_verification_logits(
++    *,
++    scheduler_output: object,
++    input_batch: object,
++    logits: "torch.Tensor",
++) -> None:
++    """Capture the complete Domain K+1 verification row layout."""
++
++    if os.getenv("MM_INFER_PHASE1_RESIDENT_LOGITS_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.resident_logits_hook import (
++        capture_verification_logits,
++    )
++
++    capture_verification_logits(
++        scheduler_output=scheduler_output,
++        input_batch=input_batch,
++        logits=logits,
+     )
+ 
+ 
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -4190,6 +4190,17 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
+             scheduler_output=scheduler_output,
+             input_batch=self.input_batch,
+             logits=logits,
++            spec_decode_metadata=spec_decode_metadata,
++        )
++
++        from vllm.v1.worker.mm_infer_phase1_hook import (
++            maybe_capture_phase1_verification_logits,
++        )
++
++        maybe_capture_phase1_verification_logits(
++            scheduler_output=scheduler_output,
++            input_batch=self.input_batch,
++            logits=logits,
+         )
+ 
+         # Apply structured output bitmasks if present.
+@@ -4200,11 +4211,9 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
+ 
+         with record_function_or_nullcontext("gpu_model_runner: sample"):
+             from vllm.v1.worker.mm_infer_phase1_hook import (
+-                maybe_bind_phase1_batch_rows,
+                 maybe_override_phase1_sampled_tokens,
+             )
+ 
+-            maybe_bind_phase1_batch_rows(input_batch=self.input_batch)
+             sampler_output = self._sample(logits, spec_decode_metadata)
+             sampler_output.sampled_token_ids = maybe_override_phase1_sampled_tokens(
+                 sampled_token_ids=sampler_output.sampled_token_ids,

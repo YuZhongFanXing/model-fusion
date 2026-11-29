@@ -1,0 +1,212 @@
+From: mm-infer-poc
+Subject: [PATCH 7/22] vllm: add Domain scheduler request target fence
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Add a default-disabled per-request computed-token fence for resident Domain
+engines. Targets are epoch guarded, survive ordinary scheduling, invalidate on
+preemption, and are removed when requests finish.
+
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+index 395fa80..fd40d26 100644
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -1,10 +1,11 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ import itertools
++import os
+ import time
+ from collections import defaultdict, deque
+ from collections.abc import Iterable
+-from dataclasses import replace
++from dataclasses import dataclass, replace
+ from typing import Any
+ 
+ import numpy as np
+@@ -64,6 +65,30 @@ from vllm.v1.utils import record_function_or_nullcontext
+ logger = init_logger(__name__)
+ 
+ 
++@dataclass
++class _MMInferRequestTarget:
++    max_computed_tokens: int
++    eligible: bool
++    target_epoch: int
++    progress_epoch: int = 0
++    minimum_target_epoch: int = 0
++
++
++def _mm_infer_target_token_budget(
++    target: _MMInferRequestTarget | None,
++    num_computed_tokens: int,
++    requested_tokens: int,
++) -> int:
++    if target is None:
++        return requested_tokens
++    if not target.eligible:
++        return 0
++    return min(
++        requested_tokens,
++        max(0, target.max_computed_tokens - num_computed_tokens),
++    )
++
++
+ class Scheduler(SchedulerInterface):
+     def __init__(
+         self,
+@@ -169,6 +194,14 @@ class Scheduler(SchedulerInterface):
+         self.skipped_waiting = create_request_queue(self.policy)
+         self.running: list[Request] = []
+ 
++        # Domain-only Phase 2 control. Main engines keep the default behavior
++        # because the environment switch is disabled unless explicitly set by
++        # the resident Domain worker.
++        self._mm_infer_target_fence_enabled = (
++            os.getenv("MM_INFER_PHASE2_SCHEDULER_TARGET_FENCE") == "1"
++        )
++        self._mm_infer_request_targets: dict[str, _MMInferRequestTarget] = {}
++
+         # The request IDs that are finished in between the previous and the
+         # current steps. This is used to notify the workers about the finished
+         # requests so that they can free the cached states for those requests.
+@@ -419,6 +452,11 @@ class Scheduler(SchedulerInterface):
+             num_new_tokens = min(
+                 num_new_tokens, self.max_model_len - 1 - request.num_computed_tokens
+             )
++            num_new_tokens = _mm_infer_target_token_budget(
++                self._mm_infer_request_targets.get(request.request_id),
++                request.num_computed_tokens,
++                num_new_tokens,
++            )
+ 
+             # Schedule encoder inputs.
+             encoder_inputs_to_schedule = None
+@@ -578,6 +616,12 @@ class Scheduler(SchedulerInterface):
+                 request = request_queue.peek_request()
+                 request_id = request.request_id
+ 
++                target = self._mm_infer_request_targets.get(request_id)
++                if target is not None and not target.eligible:
++                    request_queue.pop_request()
++                    step_skipped_waiting.prepend_request(request)
++                    continue
++
+                 # try to promote blocked statuses while traversing skipped queue.
+                 if self._is_blocked_waiting_status(
+                     request.status
+@@ -690,7 +734,15 @@ class Scheduler(SchedulerInterface):
+                         break
+ 
+                     num_new_tokens = min(num_new_tokens, token_budget)
+-                    assert num_new_tokens > 0
++                    num_new_tokens = _mm_infer_target_token_budget(
++                        target,
++                        num_computed_tokens,
++                        num_new_tokens,
++                    )
++                    if num_new_tokens == 0:
++                        request_queue.pop_request()
++                        step_skipped_waiting.prepend_request(request)
++                        continue
+ 
+                     # Schedule encoder inputs.
+                     if request.has_encoder_inputs:
+@@ -978,6 +1030,13 @@ class Scheduler(SchedulerInterface):
+         if request.spec_token_ids:
+             request.spec_token_ids = []
+         request.num_preemptions += 1
++        target = self._mm_infer_request_targets.get(request.request_id)
++        if target is not None:
++            target.progress_epoch += 1
++            target.minimum_target_epoch = max(
++                target.minimum_target_epoch, target.target_epoch + 1
++            )
++            target.eligible = False
+         if self.log_stats:
+             request.record_event(EngineCoreEventType.PREEMPTED, timestamp)
+ 
+@@ -1738,6 +1797,76 @@ class Scheduler(SchedulerInterface):
+         """Returns (num_running_reqs, num_waiting_reqs)."""
+         return len(self.running), len(self.waiting) + len(self.skipped_waiting)
+ 
++    def set_request_target(
++        self,
++        request_id: str,
++        max_computed_tokens: int,
++        eligible: bool,
++        target_epoch: int,
++    ) -> dict[str, int | bool]:
++        if not self._mm_infer_target_fence_enabled:
++            raise RuntimeError("mm-infer scheduler target fence is disabled")
++        if request_id not in self.requests:
++            raise KeyError(f"unknown scheduler request: {request_id}")
++        if isinstance(max_computed_tokens, bool) or max_computed_tokens < 0:
++            raise ValueError("max_computed_tokens must be a non-negative integer")
++        if isinstance(target_epoch, bool) or target_epoch < 0:
++            raise ValueError("target_epoch must be a non-negative integer")
++        current = self._mm_infer_request_targets.get(request_id)
++        if current is not None:
++            if target_epoch < max(current.target_epoch, current.minimum_target_epoch):
++                raise ValueError("stale scheduler target epoch")
++            if target_epoch == current.target_epoch:
++                if (
++                    max_computed_tokens != current.max_computed_tokens
++                    or bool(eligible) != current.eligible
++                ):
++                    raise ValueError("scheduler target changed within one epoch")
++                return self.get_request_target_progress(request_id)
++            progress_epoch = current.progress_epoch
++            minimum_target_epoch = current.minimum_target_epoch
++        else:
++            progress_epoch = 0
++            minimum_target_epoch = 0
++        self._mm_infer_request_targets[request_id] = _MMInferRequestTarget(
++            max_computed_tokens=max_computed_tokens,
++            eligible=bool(eligible),
++            target_epoch=target_epoch,
++            progress_epoch=progress_epoch,
++            minimum_target_epoch=minimum_target_epoch,
++        )
++        return self.get_request_target_progress(request_id)
++
++    def clear_request_target(self, request_id: str) -> None:
++        self._mm_infer_request_targets.pop(request_id, None)
++
++    def get_request_target_progress(self, request_id: str) -> dict[str, int | bool]:
++        if not self._mm_infer_target_fence_enabled:
++            raise RuntimeError("mm-infer scheduler target fence is disabled")
++        request = self.requests.get(request_id)
++        if request is None:
++            raise KeyError(f"unknown scheduler request: {request_id}")
++        target = self._mm_infer_request_targets.get(request_id)
++        if target is None:
++            raise KeyError(f"scheduler target is not set: {request_id}")
++        num_computed_tokens = request.num_computed_tokens
++        prefill_stats = request.prefill_stats
++        if prefill_stats is not None:
++            num_computed_tokens = max(
++                num_computed_tokens,
++                prefill_stats.num_local_cached_tokens
++                + prefill_stats.num_external_cached_tokens,
++            )
++        return {
++            "max_computed_tokens": target.max_computed_tokens,
++            "eligible": target.eligible,
++            "target_epoch": target.target_epoch,
++            "progress_epoch": target.progress_epoch,
++            "num_computed_tokens": num_computed_tokens,
++            "target_reached": num_computed_tokens >= target.max_computed_tokens,
++            "num_preemptions": request.num_preemptions,
++        }
++
+     def add_request(self, request: Request) -> None:
+         existing = self.requests.get(request.request_id)
+         if existing is not None:
+@@ -1810,6 +1939,7 @@ class Scheduler(SchedulerInterface):
+ 
+         # Second pass: set status and free requests
+         for request in valid_requests:
++            self.clear_request_target(request.request_id)
+             delay_free_blocks = False
+             if request.status == RequestStatus.WAITING_FOR_REMOTE_KVS:
+                 delay_free_blocks = (

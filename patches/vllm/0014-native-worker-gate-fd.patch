@@ -1,0 +1,80 @@
+From 7ab1c8fd2064df755076c23b56ecdcc5bfe63646 Mon Sep 17 00:00:00 2001
+From: YuZhongFanXing <root@intern-hou.jmuse.cn>
+Date: Mon, 12 Oct 2026 23:32:26 +0000
+Subject: [PATCH 14/22] phase2 native gate driver rank
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+---
+ vllm/v1/executor/multiproc_executor.py | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/vllm/v1/executor/multiproc_executor.py b/vllm/v1/executor/multiproc_executor.py
+index db21d7c..3de6345 100644
+--- a/vllm/v1/executor/multiproc_executor.py
++++ b/vllm/v1/executor/multiproc_executor.py
+@@ -4,6 +4,7 @@ import multiprocessing
+ import os
+ import pickle
+ import queue
++import socket
+ import signal
+ import threading
+ import time
+@@ -170,6 +171,11 @@ class MultiprocExecutor(Executor):
+                 [] if context.get_start_method() == "fork" else None
+             )
+ 
++            gate_fd_text = os.environ.get("MM_INFER_PHASE1_EXTERNAL_GATE_FD", "").strip()
++            mm_infer_gate_sock = (
++                socket.socket(fileno=os.dup(int(gate_fd_text)))
++                if gate_fd_text else None
++            )
+             # For CPU backend only, to setup OpenMP threads affinity
+             cpu_omp_manager = OMPProcessManager(self.vllm_config)
+             for local_rank in range(self.local_world_size):
+@@ -187,6 +193,7 @@ class MultiprocExecutor(Executor):
+                         shared_worker_lock=shared_worker_lock,
+                         is_driver_worker=is_driver_worker,
+                         inherited_fds=inherited_fds,
++                        mm_infer_gate_sock=(mm_infer_gate_sock if is_driver_worker else None),
+                     )
+                 unready_workers.append(unready_worker_handle)
+                 if inherited_fds is not None:
+@@ -262,7 +269,7 @@ class MultiprocExecutor(Executor):
+         pass
+ 
+     def _is_driver_worker(self, rank: int) -> bool:
+-        return rank % self.parallel_config.tensor_parallel_size == 0
++        return rank == 0
+ 
+     def start_worker_monitor(self, inline=False) -> None:
+         workers = self.workers
+@@ -650,6 +657,7 @@ class WorkerProc:
+         shared_worker_lock: LockType,
+         is_driver_worker: bool,
+         inherited_fds: list[int] | None = None,
++        mm_infer_gate_sock: socket.socket | None = None,
+     ) -> UnreadyWorkerProcHandle:
+         context = get_mp_context()
+         # Ready pipe to communicate readiness from child to parent
+@@ -669,6 +677,7 @@ class WorkerProc:
+             "death_pipe": death_reader,
+             "shared_worker_lock": shared_worker_lock,
+             "is_driver_worker": is_driver_worker,
++            "mm_infer_gate_sock": mm_infer_gate_sock,
+             # Have the worker close parent end of this worker's pipes too
+             "inherited_fds": inherited_fds if inherited_fds is not None else [],
+         }
+@@ -812,6 +821,9 @@ class WorkerProc:
+         signal.signal(signal.SIGINT, signal_handler)
+ 
+         worker = None
++        mm_infer_gate_sock = kwargs.pop("mm_infer_gate_sock", None)
++        if mm_infer_gate_sock is not None:
++            os.environ["MM_INFER_PHASE1_EXTERNAL_GATE_FD"] = str(mm_infer_gate_sock.fileno())
+         ready_writer = kwargs.pop("ready_pipe")
+         death_pipe = kwargs.pop("death_pipe", None)
+ 
+-- 
+2.34.1
+

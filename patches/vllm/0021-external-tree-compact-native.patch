@@ -1,0 +1,237 @@
+From: mm-infer maintainers
+Subject: [PATCH 21/22] verify compact external trees with exact native rows
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -72,7 +72,7 @@
+     target_epoch: int
+     progress_epoch: int = 0
+     minimum_target_epoch: int = 0
+-    external_draft_token_ids: tuple[int, ...] = ()
++    external_draft_token_ids: tuple[int, ...] | None = None
+ 
+ 
+ def _mm_infer_target_token_budget(
+@@ -564,6 +564,13 @@
+             token_budget -= num_new_tokens
+             req_index += 1
+ 
++            # An empty armed tree still verifies its canonical root (N=0).
++            tree_target = self._mm_infer_request_targets.get(request_id)
++            if (self._mm_infer_external_tree and tree_target is not None
++                    and tree_target.external_draft_token_ids is not None
++                    and not request.spec_token_ids):
++                scheduled_spec_decode_tokens[request_id] = []
++
+             # Speculative decode related.
+             if request.spec_token_ids:
+                 num_scheduled_spec_tokens = (
+@@ -724,7 +731,8 @@
+                     # `request.num_prompt_tokens` to consider the resumed
+                     # requests, which have output tokens.
+                     num_new_tokens = request.num_tokens - num_computed_tokens
+-                    if self._mm_infer_external_tree and request.spec_token_ids:
++                    if (self._mm_infer_external_tree and target is not None
++                            and target.external_draft_token_ids is not None):
+                         # First admission (including a one-token prompt) must
+                         # verify the hub tree in the same step as its root.
+                         num_new_tokens += len(request.spec_token_ids)
+@@ -899,7 +907,8 @@
+                 token_budget -= num_new_tokens
+                 request.status = RequestStatus.RUNNING
+                 request.num_computed_tokens = num_computed_tokens
+-                if self._mm_infer_external_tree and request.spec_token_ids:
++                if (self._mm_infer_external_tree and target is not None
++                        and target.external_draft_token_ids is not None):
+                     scheduled_spec_decode_tokens[request_id] = request.spec_token_ids
+                     request.spec_token_ids = []
+                 # Encoder-related.
+@@ -1006,7 +1015,7 @@
+                 if (
+                     (target := self._mm_infer_request_targets.get(request_id))
+                     is not None
+-                    and target.external_draft_token_ids
++                    and target.external_draft_token_ids is not None
+                 )
+             ),
+         )
+@@ -1031,15 +1040,15 @@
+             # Fail before model execution if allocation/admission/budget limits
+             # would omit a request or truncate its verification forward.
+             for request_id, target in self._mm_infer_request_targets.items():
+-                if not target.eligible or not target.external_draft_token_ids:
++                if not target.eligible or target.external_draft_token_ids is None:
+                     continue
+                 expected = target.external_draft_token_ids
+                 if (
+                     num_scheduled_tokens.get(request_id)
+                     != len(expected) + self.requests[request_id].num_tokens
+                     - self.requests[request_id].num_computed_tokens
+-                    or tuple(scheduled_spec_decode_tokens.get(request_id, ()))
+-                    != expected
++                    or request_id not in scheduled_spec_decode_tokens
++                    or tuple(scheduled_spec_decode_tokens[request_id]) != expected
+                 ):
+                     raise RuntimeError(
+                         f"external_tree must schedule one complete tree for {request_id}; "
+@@ -1859,20 +1868,21 @@
+             raise ValueError("max_computed_tokens must be a non-negative integer")
+         if isinstance(target_epoch, bool) or target_epoch < 0:
+             raise ValueError("target_epoch must be a non-negative integer")
+-        external_draft = tuple(
+-            int(token_id) for token_id in (external_draft_token_ids or ())
+-        )
+-        if any(token_id < 0 for token_id in external_draft):
++        external_draft = (None if external_draft_token_ids is None else
++                          tuple(external_draft_token_ids))
++        if external_draft is not None and any(
++            isinstance(token_id, bool) or not isinstance(token_id, int)
++            or token_id < 0 for token_id in external_draft
++        ):
+             raise ValueError("external draft token IDs must be non-negative")
+-        if external_draft and self.num_spec_tokens <= 0:
++        if external_draft is not None and self.num_spec_tokens <= 0:
+             raise RuntimeError("external draft requires speculative decoding")
+-        if external_draft and len(external_draft) > self.num_spec_tokens:
++        if external_draft is not None and len(external_draft) > self.num_spec_tokens:
+             raise ValueError("external draft exceeds configured speculative width")
+-        if self._mm_infer_external_tree and external_draft:
++        if self._mm_infer_external_tree and external_draft is not None:
+             request = self.requests[request_id]
+             if (
+-                len(external_draft) != self.num_spec_tokens
+-                or request.num_computed_tokens >= request.num_tokens
++                request.num_computed_tokens >= request.num_tokens
+                 or max_computed_tokens != request.num_tokens + len(external_draft)
+                 or max_computed_tokens > self.max_model_len - 1
+             ):
+@@ -1905,7 +1915,7 @@
+             minimum_target_epoch=minimum_target_epoch,
+             external_draft_token_ids=external_draft,
+         )
+-        self.requests[request_id].spec_token_ids = list(external_draft)
++        self.requests[request_id].spec_token_ids = list(external_draft or ())
+         return self.get_request_target_progress(request_id)
+ 
+     def clear_request_target(self, request_id: str) -> None:
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -2184,7 +2184,9 @@
+             # The final prompt token is the tree root, not another causal prefill.
+             is_prefilling = is_prefilling.clone()
+             for index, rid in enumerate(self.input_batch.req_ids):
+-                if self.input_batch.spec_token_ids[index]:
++                from mm_infer.vllm_bridge.resident_logits_hook import _ensure_direct_gate
++                gate = _ensure_direct_gate()
++                if gate and gate.active and rid in gate.tree_descriptors:
+                     is_prefilling[index] = False
+ 
+         if self.use_async_spec_decode:
+@@ -3426,6 +3428,15 @@
+             if max_gen_len == 1:
+                 # No spec decode tokens.
+                 valid_sampled_token_ids = self._to_list(sampled_token_ids)
++                # With no draft nodes the logical-only tree's empty sample is
++                # encoded as -1 by the native gate. The width-one path does not
++                # pass through RejectionSampler.parse_output, which normally
++                # strips that sentinel. Never append it to the canonical prompt.
++                for rid in scheduler_output.mm_infer_external_draft_request_ids:
++                    req_index = self.input_batch.req_id_to_index[rid]
++                    if valid_sampled_token_ids[req_index] != [-1]:
++                        raise RuntimeError("external_tree root-only sample must be empty")
++                    valid_sampled_token_ids[req_index].clear()
+                 # Mask out the sampled tokens that should not be sampled.
+                 for i in discard_sampled_tokens_req_indices:
+                     valid_sampled_token_ids[int(i)].clear()
+@@ -3588,6 +3599,7 @@
+         force_has_lora: bool | None = None,
+         force_num_active_loras: int | None = None,
+         num_encoder_reqs: int = 0,
++        external_tree_disable_full: bool = False,
+     ) -> tuple[
+         CUDAGraphMode,
+         BatchDescriptor,
+@@ -3630,6 +3642,7 @@
+ 
+         cudagraph_mode, batch_descriptor = dispatch_cudagraph(
+             num_tokens_padded, disable_full=use_cascade_attn or has_encoder_output
++            or external_tree_disable_full
+         )
+         num_tokens_padded = batch_descriptor.num_tokens
+         if self.compilation_config.pass_config.enable_sp:
+@@ -3664,6 +3677,7 @@
+                 # Re-dispatch with DP padding so we have the correct batch_descriptor
+                 cudagraph_mode, batch_descriptor = dispatch_cudagraph(
+                     num_tokens_padded,
++                    disable_full=external_tree_disable_full,
+                     valid_modes={CUDAGraphMode(synced_cudagraph_mode)},
+                 )
+                 # Assert to make sure the agreed upon token count is correct otherwise
+@@ -3805,6 +3819,27 @@
+         prefill chunk)."""
+         num_reqs = self.input_batch.num_reqs
+         return bool(self.discard_request_mask.np[:num_reqs].all())
++
++    def _external_tree_disable_full_graph(self, scheduler_output) -> bool:
++        """Compact trees never match the captured graph; always use PIECEWISE/NONE."""
++        if not (self.speculative_config and
++                self.speculative_config.use_external_tree()):
++            return False
++        from mm_infer.vllm_bridge.resident_logits_hook import _ensure_direct_gate
++
++        gate = _ensure_direct_gate()
++        if gate is None or not gate.active or not gate.external_tree:
++            return False
++        if set(scheduler_output.num_scheduled_tokens) != set(gate.tree_descriptors):
++            raise RuntimeError("external tree graph dispatch lacks exclusive layout ownership")
++        return True
+ 
+     @torch.inference_mode()
+     def execute_model(
+@@ -3927,6 +3962,8 @@
+                 max_num_scheduled_tokens=max_num_scheduled_tokens,
+                 use_cascade_attn=cascade_attn_prefix_lens is not None,
+                 num_encoder_reqs=len(scheduler_output.scheduled_encoder_inputs),
++                external_tree_disable_full=self._external_tree_disable_full_graph(
++                    scheduler_output),
+             )
+ 
+             logger.debug(
+@@ -4081,6 +4118,12 @@
+                 intermediate_tensors=intermediate_tensors,
+                 inputs_embeds=inputs_embeds,
+                 **model_kwargs,
++            )
++            from vllm.v1.worker.mm_infer_phase1_hook import (
++                maybe_record_external_tree_execution,
++            )
++            maybe_record_external_tree_execution(
++                scheduler_output=scheduler_output, model_runner=self,
+             )
+ 
+         with record_function_or_nullcontext("gpu_model_runner: postprocess"):
+diff --git a/vllm/v1/worker/mm_infer_phase1_hook.py b/vllm/v1/worker/mm_infer_phase1_hook.py
+--- a/vllm/v1/worker/mm_infer_phase1_hook.py
++++ b/vllm/v1/worker/mm_infer_phase1_hook.py
+@@ -140,3 +140,18 @@
+         project_root = str(Path(__file__).resolve().parents[5])
+     if project_root not in sys.path:
+         sys.path.insert(0, project_root)
++
++
++def maybe_record_external_tree_execution(
++    *, scheduler_output: object, model_runner: object
++) -> None:
++    """Account actual physical forwards, not speculative schedule attempts."""
++    if os.getenv("MM_INFER_PHASE1_EXTERNAL_TOKEN_GATE") != "1":
++        return
++    config = getattr(model_runner, "speculative_config", None)
++    if config is None or not config.use_external_tree():
++        return
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.tree_work_accounting import record_executed_forward
++
++    record_executed_forward(scheduler_output, model_runner)

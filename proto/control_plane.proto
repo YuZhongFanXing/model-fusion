@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package mm_infer.control_plane.v1;
+
+// The v1 suffix is the stable gRPC namespace, independent from each Domain's
+// collaboration protocol_version. Registry, routing, request ownership, and
+// operational snapshots live here.
+service ControlPlane {
+  rpc RegisterDomain(RegisterDomainRequest) returns (RegisterDomainResponse);
+  rpc ResolveRoute(ResolveRouteRequest) returns (ResolveRouteResponse);
+  rpc StartRequest(StartRequestRequest) returns (StartRequestResponse);
+  rpc FinishRequest(FinishRequestRequest) returns (FinishRequestResponse);
+  rpc MarkDomainUnavailable(MarkDomainUnavailableRequest)
+      returns (MarkDomainUnavailableResponse);
+  rpc RegistrySnapshot(RegistrySnapshotRequest) returns (RegistrySnapshotResponse);
+  rpc AbortedSnapshot(AbortedSnapshotRequest) returns (AbortedSnapshotResponse);
+}
+
+// Domain registration and route resolution.
+message RegisterDomainRequest {
+  uint32 protocol_version = 1;
+  string service_id = 2;
+  string model_name = 3;
+  string model_version = 4;
+  string endpoint = 5;
+  int32 context_limit = 6;
+  string tokenizer_id = 7;
+  repeated string capabilities = 8;
+  string health_service = 9;
+  string model_path = 10;
+  string model_type = 11;
+  string architecture = 12;
+  string main_model = 13;
+  string diff_base_model = 14;
+  string domain_model = 15;
+  string route_state = 16;
+  string route_block_reason = 17;
+}
+
+message RegisterDomainResponse {
+  bool accepted = 1;
+  string service_id = 2;
+  string model_name = 3;
+  string error_code = 4;
+  string error_message = 5;
+}
+
+message ResolveRouteRequest {
+  string model_name = 1;
+}
+
+message ResolveRouteResponse {
+  bool ok = 1;
+  string route_type = 2;
+  string model_name = 3;
+  string service_id = 4;
+  string endpoint = 5;
+  string model_version = 6;
+  int32 context_limit = 7;
+  string tokenizer_id = 8;
+  repeated string capabilities = 9;
+  string error_code = 10;
+  string health_status = 11;
+  string model_path = 12;
+  string main_model = 13;
+  string diff_base_model = 14;
+  string domain_model = 15;
+  bool routable = 16;
+  string route_block_reason = 17;
+}
+
+// Request ownership lifecycle used by Main hooks.
+message StartRequestRequest {
+  string request_id = 1;
+  string model_name = 2;
+}
+
+message StartRequestResponse {
+  bool accepted = 1;
+  string request_id = 2;
+  string route_type = 3;
+  string service_id = 4;
+  string error_code = 5;
+}
+
+message FinishRequestRequest {
+  string request_id = 1;
+}
+
+message FinishRequestResponse {
+  bool ok = 1;
+  string request_id = 2;
+}
+
+// Domain health and read-only operational snapshots.
+message MarkDomainUnavailableRequest {
+  string service_id = 1;
+  string reason = 2;
+}
+
+message MarkDomainUnavailableResponse {
+  bool ok = 1;
+}
+
+message RegistrySnapshotRequest {}
+
+message RegistrySnapshotResponse {
+  string generic_model_alias = 1;
+  repeated DomainRecord records = 2;
+}
+
+message DomainRecord {
+  string service_id = 1;
+  string model_name = 2;
+  string model_version = 3;
+  string endpoint = 4;
+  int32 context_limit = 5;
+  string tokenizer_id = 6;
+  repeated string capabilities = 7;
+  string status = 8;
+  string health_service = 9;
+  string model_path = 10;
+  string model_type = 11;
+  string architecture = 12;
+  string main_model = 13;
+  string diff_base_model = 14;
+  string domain_model = 15;
+  string route_type = 16;
+  bool routable = 17;
+  string route_block_reason = 18;
+}
+
+message AbortedSnapshotRequest {}
+
+message AbortedSnapshotResponse {
+  repeated AbortedRequest aborted = 1;
+}
+
+message AbortedRequest {
+  string request_id = 1;
+  string model_name = 2;
+  string service_id = 3;
+  string reason = 4;
+}

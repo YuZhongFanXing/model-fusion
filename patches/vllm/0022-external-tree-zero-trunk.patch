@@ -1,0 +1,149 @@
+From: mm-infer maintainers
+Subject: [PATCH 22/22] verify zero-trunk external trees with trunk-aware spec rows
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -1882,7 +1882,7 @@
+         if self._mm_infer_external_tree and external_draft is not None:
+             request = self.requests[request_id]
+             if (
+-                request.num_computed_tokens >= request.num_tokens
++                request.num_computed_tokens > request.num_tokens
+                 or max_computed_tokens != request.num_tokens + len(external_draft)
+                 or max_computed_tokens > self.max_model_len - 1
+             ):
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -2056,6 +2056,7 @@
+             logits_indices = query_start_loc[1:] - 1
+             spec_decode_metadata = None
+             num_sampled_tokens = np.ones(num_reqs, dtype=np.int32)
++            self._mm_infer_zero_trunk_step = False
+         else:
+             # Get the number of draft tokens for each request.
+             # Iterate over the dictionary rather than all requests since not all
+@@ -2076,11 +2077,13 @@
+                     >= self.input_batch.num_prompt_tokens[req_idx]
+                 ):
+                     num_decode_draft_tokens[req_idx] = draft_len
++            num_sampled_tokens = self._mm_infer_num_sampled_tokens(
++                num_draft_tokens, num_scheduled_tokens
++            )
+             spec_decode_metadata = self._calc_spec_decode_metadata(
+-                num_draft_tokens, cu_num_tokens
++                num_draft_tokens, cu_num_tokens, num_sampled_tokens
+             )
+             logits_indices = spec_decode_metadata.logits_indices
+-            num_sampled_tokens = num_draft_tokens + 1
+             # For DECODE only cuda graph of some attention backends (e.g., GDN).
+             self.num_decode_draft_tokens.np[:num_reqs] = num_decode_draft_tokens
+             self.num_decode_draft_tokens.np[num_reqs:].fill(-1)
+@@ -2607,10 +2610,44 @@
+ 
+                 xdrope_pos_ptr += completion_part_len
+ 
++    def _mm_infer_num_sampled_tokens(
++        self,
++        num_draft_tokens: np.ndarray,
++        num_scheduled_tokens: np.ndarray | None,
++    ) -> np.ndarray:
++        """Rows that sample a token per request: draft rows plus the trunk.
++
++        A native spec-decode step always carries one canonical trunk row
++        after its draft rows. An external-tree step armed at the canonical
++        root with zero shared trunk (T=0) schedules exactly its draft rows,
++        so those requests carry no trunk row; every other request keeps the
++        ``draft + 1`` layout. ``_prepare_inputs`` and
++        ``_calc_spec_decode_metadata`` share this helper so the mirrored
++        math cannot diverge. The recorded zero-trunk flag lets
++        ``execute_model`` require the authoritative sampling bypass.
++        """
++        num_sampled_tokens = num_draft_tokens + 1
++        if num_scheduled_tokens is None:
++            return num_sampled_tokens
++        if (
++            self.speculative_config is not None
++            and self.speculative_config.use_external_tree()
++        ):
++            zero_trunk = (num_draft_tokens > 0) & (
++                num_scheduled_tokens == num_draft_tokens
++            )
++            self._mm_infer_zero_trunk_step = bool(zero_trunk.any())
++            if self._mm_infer_zero_trunk_step:
++                num_sampled_tokens[zero_trunk] = num_draft_tokens[zero_trunk]
++        else:
++            self._mm_infer_zero_trunk_step = False
++        return num_sampled_tokens
++
+     def _calc_spec_decode_metadata(
+         self,
+         num_draft_tokens: np.ndarray,
+         cu_num_scheduled_tokens: np.ndarray,
++        num_sampled_tokens: np.ndarray | None = None,
+     ) -> SpecDecodeMetadata:
+         # Inputs:
+         # cu_num_scheduled_tokens:  [  4, 104, 107, 207, 209]
+@@ -2623,8 +2660,11 @@
+         # bonus_logits_indices:     [  3,   4,   7,   8,  10]
+ 
+         # Compute the logits indices.
+-        # [4, 1, 3, 1, 2]
+-        num_sampled_tokens = num_draft_tokens + 1
++        # [4, 1, 3, 1, 2] (external-tree T=0 rows carry no trunk row)
++        if num_sampled_tokens is None:
++            num_sampled_tokens = self._mm_infer_num_sampled_tokens(
++                num_draft_tokens, None
++            )
+ 
+         # Step 1.
+         # cu_num_sampled_tokens: [4, 5, 8, 9, 11]
+@@ -2674,8 +2714,28 @@
+ 
+         # Compute the draft token ids.
+         # draft_token_indices:      [  1,   2,   3, 105, 106, 208]
++        # A trunk row feeds the candidate of the row after its target; a
++        # zero-trunk external-tree step verifies each node candidate against
++        # its own row, so the per-row shift is that request's trunk width.
++        # Flag-off and T=1 requests must keep the exact ``+ 1`` numerics.
+         draft_token_ids = self.input_ids.gpu[logits_indices]
+-        draft_token_ids = draft_token_ids[target_logits_indices + 1]
++        trunk_per_request = num_sampled_tokens - num_draft_tokens
++        if (
++            self.speculative_config is None
++            or not self.speculative_config.use_external_tree()
++        ):
++            if not (trunk_per_request == 1).all():
++                raise RuntimeError(
++                    "non-external-tree spec decode lost its trunk row"
++                )
++        elif not ((trunk_per_request == 1) | (trunk_per_request == 0)).all():
++            raise RuntimeError("external-tree trunk width must be 0 or 1")
++        draft_candidate_shift = torch.from_numpy(
++            np.repeat(trunk_per_request, num_draft_tokens)
++        ).to(target_logits_indices.device, non_blocking=True)
++        draft_token_ids = draft_token_ids[
++            target_logits_indices + draft_candidate_shift
++        ]
+ 
+         return SpecDecodeMetadata(
+             draft_token_ids=draft_token_ids,
+@@ -4289,6 +4349,16 @@
+                     sampling_metadata=self.input_batch.sampling_metadata,
+                     spec_decode_metadata=spec_decode_metadata,
+                 )
++                if external_tokens is None and getattr(
++                    self, "_mm_infer_zero_trunk_step", False
++                ):
++                    # Zero-trunk rows have no bonus row for the rejection
++                    # sampler; reinterpreting them natively would corrupt the
++                    # authoritative Domain commit. Fail closed instead.
++                    raise RuntimeError(
++                        "external_tree zero-trunk step reached non-bypassed "
++                        "native sampling"
++                    )
+             sampler_output = (
+                 self._sample(logits, spec_decode_metadata)
+                 if external_tokens is None else SamplerOutput(

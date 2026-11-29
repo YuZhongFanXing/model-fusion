@@ -1,0 +1,75 @@
+From: mm-infer-poc
+Subject: [PATCH 19/22] keep external-tree CUDA graphs exact-size
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/config/compilation.py b/vllm/config/compilation.py
+index 0f02a92..eee4370 100644
+--- a/vllm/config/compilation.py
++++ b/vllm/config/compilation.py
+@@ -1307,6 +1307,7 @@ class CompilationConfig:
+         kv_cache_config: "KVCacheConfig | None" = None,
+         max_num_reqs: int | None = None,
+         is_profiling: bool = False,
++        skip_spec_decode_rounding: bool = False,
+     ) -> CUDAGraphMode:
+         from vllm.v1.attention.backend import AttentionCGSupport
+ 
+@@ -1411,6 +1412,7 @@ class CompilationConfig:
+         if (
+             cudagraph_mode.decode_mode() == CUDAGraphMode.FULL
+             and uniform_decode_query_len > 1
++            and not skip_spec_decode_rounding
+         ):
+             self.adjust_cudagraph_sizes_for_spec_decode(
+                 uniform_decode_query_len,
+diff --git a/vllm/v1/cudagraph_dispatcher.py b/vllm/v1/cudagraph_dispatcher.py
+index e27b5ee..e468a53 100644
+--- a/vllm/v1/cudagraph_dispatcher.py
++++ b/vllm/v1/cudagraph_dispatcher.py
+@@ -34,6 +34,10 @@ class CudagraphDispatcher:
+     def __init__(self, vllm_config: VllmConfig):
+         self.vllm_config = vllm_config
+         self.compilation_config = vllm_config.compilation_config
++        self.exact_tree_capture = bool(
++            vllm_config.speculative_config
++            and vllm_config.speculative_config.use_external_tree()
++        )
+         self.uniform_decode_query_len = (
+             1
+             if not self.vllm_config.speculative_config
+@@ -217,7 +221,9 @@ class CudagraphDispatcher:
+             cudagraph_capture_sizes_for_decode = [
+                 x
+                 for x in self.compilation_config.cudagraph_capture_sizes
+-                if x <= max_num_tokens and x >= uniform_decode_query_len
++                if x <= max_num_tokens
++                and x >= uniform_decode_query_len
++                and (not self.exact_tree_capture or x % uniform_decode_query_len == 0)
+             ]
+             for bs, num_active_loras in product(
+                 cudagraph_capture_sizes_for_decode, lora_cases
+@@ -275,6 +281,10 @@ class CudagraphDispatcher:
+             or self.cudagraph_mode == CUDAGraphMode.NONE
+             or max_size is None
+             or num_tokens > max_size
++            or (
++                self.exact_tree_capture
++                and num_tokens not in self.compilation_config.cudagraph_capture_sizes
++            )
+             or allowed_modes <= {CUDAGraphMode.NONE}
+         ):
+             return CUDAGraphMode.NONE, BatchDescriptor(num_tokens)
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+index 8e08785..0727f96 100644
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -6443,6 +6443,9 @@ class GPUModelRunner(
+             self.kv_cache_config,
+             self.max_num_reqs,
+             is_profiling=is_profiling,
++            skip_spec_decode_rounding=bool(
++                self.speculative_config and self.speculative_config.use_external_tree()
++            ),
+         )
+         # Trigger cudagraph dispatching keys initialization after
+         # resolved cudagraph mode.

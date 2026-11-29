@@ -1,0 +1,64 @@
+--- a/nvidia/src/bin/main-forward-worker.rs
++++ b/nvidia/src/bin/main-forward-worker.rs
+@@ -205,6 +205,7 @@
+     // reuse the resident device KV for the same canonical request.
+     let mut active_candidate: Option<(String, Vec<u32>)> = None;
+ 
++    let mut resident_scores: Option<(String, Vec<u32>)> = None;
+     let stdin = io::stdin();
+     let mut stdout = io::BufWriter::new(io::stdout().lock());
+     for line in stdin.lock().lines() {
+@@ -213,7 +214,7 @@
+             continue;
+         }
+         let parsed = serde_json::from_str::<Request>(&line);
+-        let request = match parsed {
++        let mut request = match parsed {
+             Ok(request) => request,
+             Err(error) => {
+                 let response = Response {
+@@ -255,6 +256,9 @@
+         }
+ 
+         if request.op.as_deref() == Some("abort") {
++            if resident_scores.as_ref().is_some_and(|(id, _)| id == &request.request_id) {
++                resident_scores = None;
++            }
+             if active.as_ref().is_some_and(|(id, _, _)| id == &request.request_id) {
+                 active = None;
+                 gpu_model.reset();
+@@ -288,9 +292,26 @@
+         }
+ 
+ 
++        let previous_scores = resident_scores.take();
+         dsx::gpumodel::bind_cancellation(&request.request_id);
+         let handled = (|| -> Result<()> {
+             dsx::gpumodel::check_cancellation()?;
++            if request.op.as_deref() == Some("resident_logits") {
++                ensure!(previous_scores.as_ref().is_some_and(|(id, tokens)|
++                    id == &request.request_id && tokens == &request.token_ids),
++                    "resident scores do not match the requested prefix");
++                let logits = gpu_model.read_logits()?;
++                let response = Response {
++                    request_id: &request.request_id, ok: true, token_count: request.token_ids.len(),
++                    next_token_id: None, logits: None, error: None, vocab_size: None,
++                    candidate_ids: None, candidate_logits: None, log_normalizer: None, main_argmax_logit: None,
++                    binary_logits: Some(BinaryLogits {
++                        format: "f32le", bytes: logits.len() * 4, rows: 1, cols: logits.len(),
++                    }),
++                };
++                write_binary_response(&mut stdout, &response, &logits)?;
++                return Ok(());
++            }
+         let entries = if request.op.as_deref() == Some("logits_batch") {
+             ensure!(!request.entries.is_empty(), "entries must not be empty");
+             request.entries.iter().map(|entry| (entry.request_id.clone(), entry.token_ids.clone())).collect()
+@@ -446,6 +467,7 @@
+                 main_argmax_logit: Some(main_argmax_logit),
+             };
+             write_response(&mut stdout, &response)?;
++            resident_scores = Some((request.request_id.clone(), std::mem::take(&mut request.token_ids)));
+             return Ok(());
+         }
+         let result = (|| -> Result<Vec<Vec<f32>>> {

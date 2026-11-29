@@ -1,0 +1,61 @@
+From: mm-infer-poc
+Subject: [PATCH 16/22] external-tree logical positions and retained KV capture seam
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -2013,6 +2013,10 @@
+             self.positions[:total_num_scheduled_tokens],
+         )
+ 
++        if self.speculative_config and self.speculative_config.use_external_tree():
++            from mm_infer.vllm_bridge.external_tree_state import apply_tree_positions
++            apply_tree_positions(self, scheduler_output)
++
+         # Copy the tensors to the GPU.
+         self._prepare_input_ids(
+             scheduler_output,
+@@ -2176,6 +2180,12 @@
+         # Used by mamba backends to distinguish actual decodes from
+         # short extends.
+         is_prefilling = num_computed_tokens_cpu < num_prompt_tokens_cpu
++        if self.speculative_config and self.speculative_config.use_external_tree():
++            # The final prompt token is the tree root, not another causal prefill.
++            is_prefilling = is_prefilling.clone()
++            for index, rid in enumerate(self.input_batch.req_ids):
++                if self.input_batch.spec_token_ids[index]:
++                    is_prefilling[index] = False
+ 
+         if self.use_async_spec_decode:
+             # GPU tensors are authoritative in async mode.
+@@ -4213,6 +4223,8 @@
+             scheduler_output=scheduler_output,
+             input_batch=self.input_batch,
+             logits=logits,
++            model_runner=self,
++            slot_mappings=slot_mappings,
+         )
+ 
+         # Apply structured output bitmasks if present.
+diff --git a/vllm/v1/worker/mm_infer_phase1_hook.py b/vllm/v1/worker/mm_infer_phase1_hook.py
+--- a/vllm/v1/worker/mm_infer_phase1_hook.py
++++ b/vllm/v1/worker/mm_infer_phase1_hook.py
+@@ -38,6 +38,8 @@
+     scheduler_output: object,
+     input_batch: object,
+     logits: "torch.Tensor",
++    model_runner: object | None = None,
++    slot_mappings: object | None = None,
+ ) -> None:
+     """Capture the complete Domain K+1 verification row layout."""
+ 
+@@ -53,6 +55,8 @@
+         scheduler_output=scheduler_output,
+         input_batch=input_batch,
+         logits=logits,
++        model_runner=model_runner,
++        slot_mappings=slot_mappings,
+     )
+ 
+ 

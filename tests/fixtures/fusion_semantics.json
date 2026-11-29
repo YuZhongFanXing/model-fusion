@@ -1,0 +1,46 @@
+{
+  "cases": [
+    {
+      "name": "union_and_negative_delta",
+      "base_logits": [3.0, 2.0, 1.0, 0.0, -1.0],
+      "domain_logits": [2.0, 3.5, 0.5, 1.0, -2.0],
+      "main_logits": [1.0, 0.5, 2.0, -1.0, 0.0],
+      "tfs_z": 0.99,
+      "entropy_guardrail_log_ratio": 10.0,
+      "base_tfs_token_ids": [0, 2],
+      "domain_tfs_token_ids": [1, 3]
+    },
+    {
+      "name": "weak_domain_early_exit",
+      "base_logits": [4.0, 2.0, 1.0, 0.0],
+      "domain_logits": [3.0, 2.0, 1.0, 0.0],
+      "main_logits": [0.0, 1.0, 2.0, 3.0],
+      "tfs_z": 1.0,
+      "base_tfs_token_ids": [0, 1, 2],
+      "domain_tfs_token_ids": [0, 1, 2]
+    },
+    {
+      "name": "special_and_control_filtering",
+      "base_logits": [0.0, 1.0, 2.0, 3.0, 4.0],
+      "domain_logits": [0.0, 1.5, 1.0, 4.0, 3.0],
+      "main_logits": [0.0, 0.0, 0.0, 0.0, 0.0],
+      "tfs_z": 1.0,
+      "entropy_guardrail_log_ratio": 10.0,
+      "base_tfs_token_ids": [0, 1, 2, 3, 4],
+      "domain_tfs_token_ids": [0, 1, 2, 3, 4],
+      "excluded_special_token_ids": [4],
+      "excluded_control_token_ids": [0]
+    },
+    {
+      "name": "vocab_intersection",
+      "base_logits": [1.0, 2.0, 3.0, 4.0, 5.0],
+      "domain_logits": [0.0, 3.0, 2.0, 4.0],
+      "main_logits": [0.0, 0.0, 0.0, 0.0, 9.0],
+      "tfs_z": 1.0,
+      "entropy_guardrail_log_ratio": 10.0,
+      "base_tfs_token_ids": [0, 1, 2, 3, 4],
+      "domain_tfs_token_ids": [0, 1, 2, 3]
+    }
+  ]
+}
+

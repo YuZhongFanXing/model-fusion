@@ -1,0 +1,160 @@
+From: mm-infer-poc
+Subject: [PATCH 4/22] vllm: add Phase 1 worker fusion hooks
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Add default-disabled GPUModelRunner hooks for raw-logits capture, sparse-diff
+fusion before sampling, and sampled-token commit publication after sampling.
+
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+index e2af34eec..4e0e038a8 100644
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -4175,6 +4175,23 @@ class GPUModelRunner(
+         # Clear ephemeral state.
+         self.execute_model_state = None
+ 
++        from vllm.v1.worker.mm_infer_phase1_hook import (
++            maybe_apply_phase1_pre_sampling_fusion,
++            maybe_capture_phase1_raw_logits,
++        )
++
++        maybe_capture_phase1_raw_logits(
++            scheduler_output=scheduler_output,
++            input_batch=self.input_batch,
++            logits=logits,
++        )
++
++        logits = maybe_apply_phase1_pre_sampling_fusion(
++            scheduler_output=scheduler_output,
++            input_batch=self.input_batch,
++            logits=logits,
++        )
++
+         # Apply structured output bitmasks if present.
+         if grammar_output is not None:
+             apply_grammar_bitmask(
+@@ -4184,6 +4201,21 @@ class GPUModelRunner(
+         with record_function_or_nullcontext("gpu_model_runner: sample"):
++            from vllm.v1.worker.mm_infer_phase1_hook import (
++                maybe_bind_phase1_batch_rows,
++            )
++
++            maybe_bind_phase1_batch_rows(input_batch=self.input_batch)
+             sampler_output = self._sample(logits, spec_decode_metadata)
+ 
++        from vllm.v1.worker.mm_infer_phase1_hook import (
++            maybe_publish_phase1_token_commit,
++        )
++
++        maybe_publish_phase1_token_commit(
++            scheduler_output=scheduler_output,
++            input_batch=self.input_batch,
++            sampled_token_ids=sampler_output.sampled_token_ids,
++        )
++
+         self._update_states_after_model_execute(
+             sampler_output.sampled_token_ids, scheduler_output
+         )
+diff --git a/vllm/v1/worker/mm_infer_phase1_hook.py b/vllm/v1/worker/mm_infer_phase1_hook.py
+new file mode 100644
+index 000000000..ee2b133e0
+--- /dev/null
++++ b/vllm/v1/worker/mm_infer_phase1_hook.py
+@@ -0,0 +1,97 @@
++from __future__ import annotations
++
++import os
++import sys
++from pathlib import Path
++from typing import TYPE_CHECKING
++
++if TYPE_CHECKING:
++    import torch
++
++
++def maybe_apply_phase1_pre_sampling_fusion(
++    *,
++    scheduler_output: object,
++    input_batch: object,
++    logits: "torch.Tensor",
++) -> "torch.Tensor":
++    """Default-disabled bridge for mm-infer phase-1 Main-side fusion."""
++
++    if os.getenv("MM_INFER_PHASE1_MAIN_HOOK") != "1":
++        return logits
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.fusion_hook import apply_from_vllm
++
++    return apply_from_vllm(
++        scheduler_output=scheduler_output,
++        input_batch=input_batch,
++        logits=logits,
++    )
++
++
++def maybe_capture_phase1_raw_logits(
++    *,
++    scheduler_output: object,
++    input_batch: object,
++    logits: "torch.Tensor",
++) -> None:
++    """Default-disabled bridge for raw logits capture before Phase-1 fusion."""
++
++    if os.getenv("MM_INFER_PHASE1_LOGITS_CAPTURE_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.logits_capture_hook import capture_from_vllm
++
++    capture_from_vllm(
++        scheduler_output=scheduler_output,
++        input_batch=input_batch,
++        logits=logits,
++    )
++
++
++def maybe_publish_phase1_token_commit(
++    *,
++    scheduler_output: object,
++    input_batch: object,
++    sampled_token_ids: "torch.Tensor",
++) -> None:
++    """Default-disabled bridge for mm-infer phase-1 Main token commits."""
++
++    if os.getenv("MM_INFER_PHASE1_COMMIT_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.commit_hook import publish_from_vllm
++
++    publish_from_vllm(
++        scheduler_output=scheduler_output,
++        input_batch=input_batch,
++        sampled_token_ids=sampled_token_ids,
++    )
++
++
++def maybe_bind_phase1_batch_rows(*, input_batch: object) -> None:
++    """Bind resident sampler rows to the current vLLM request order."""
++
++    if os.getenv("MM_INFER_PHASE1_RESIDENT_LOGITS_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.resident_logits_hook import bind_batch_rows
++
++    bind_batch_rows(list(getattr(input_batch, "req_ids", []) or []))
++
++
++def _ensure_phase1_project_on_path() -> None:
++    project_root = os.getenv("MM_INFER_PHASE1_PROJECT_ROOT")
++    if project_root is None:
++        # .../third_party/vllm/vllm/v1/worker/mm_infer_phase1_hook.py
++        # -> repo root is parents[5].
++        project_root = str(Path(__file__).resolve().parents[5])
++    if project_root not in sys.path:
++        sys.path.insert(0, project_root)

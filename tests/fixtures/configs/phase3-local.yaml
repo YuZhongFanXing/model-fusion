@@ -1,0 +1,143 @@
+version: 4
+
+common:
+  deployment:
+    active_domain: gas
+    runtime_dir: var/run
+    trace_dir: var/trace
+    startup_timeout_s: 900
+  services:
+    gateway:
+      host: 127.0.0.1
+      port: 8100
+      public_base_url: http://127.0.0.1:8100
+      proxy_timeout_s: 300
+      grpc_timeout_s: 5
+      vllm_health_timeout_s: 2
+      compare_trace_timeout_s: 10
+      enable_mm_infer_extra_body: true
+      expose_debug_api: true
+      enable_tool_call_repair: false
+    control_plane: {host: 127.0.0.1, port: 19090}
+    main: {host: 127.0.0.1, port: 8102}
+  tokenizer_id: qwen3-8b-shared-tokenizer
+  environment:
+    hf_home: .cache/huggingface
+  collaboration:
+    acceleration_mode: baseline
+    fusion_weight: 1.0
+    # Bound each sparse correction so an out-of-domain Domain cannot pull the
+    # Main distribution arbitrarily far in one step. Formal paired quality
+    # screening selected 0.02 without disabling in-domain corrections.
+    tfs_z: 0.99
+    entropy_guardrail_log_ratio: 1.0986122886681098
+    diff_timeout_ms: 300000
+    domain_rpc_timeout_ms: 300000
+  runtime_policy:
+    protocol_version: 3
+    vllm: {use_v1: true}
+    routing:
+      prefix_cache_from_scheduler: true
+      skip_domain_route_prefix_check: true
+    prefill_alignment:
+      mode: target_fence
+      timeout_ms: 300000
+      progress_report_interval_tokens: 256
+    tokenizer_guardrails:
+      # Phase3 explicitly converts between the Qwen3.5 Main tokenizer and the
+      # shared Qwen3 Domain/Base tokenizer through the byte/symbol bridge.
+      require_same_tokenizer_json: false
+      require_same_vocab_json: false
+      require_same_merges_txt: false
+      require_same_chat_template: false
+      require_same_vocab_size: false
+      fail_on_warning: false
+    token_filter:
+      exclude_special_tokens: false
+      exclude_control_tokens: false
+      control_token_ids: []
+
+main:
+  model:
+    id: qwen3.5-4b-main
+    service_id: main-local
+    path: /root/my_project/models/quantized/Qwen3.5-4B-W4A16-GPTQ-AWQ-128
+    chat_template: configs/templates/qwen3-direct-chat-template.jinja
+    enable_auto_tool_choice: true
+    tool_call_parser: hermes
+  vllm:
+    cuda_visible_devices: "0"
+    tensor_parallel_size: 1
+    gpu_memory_utilization: 0.55
+    max_model_len: 4096
+    max_num_seqs: 4
+    max_num_batched_tokens: 1024
+    enable_prefix_caching: false
+    async_scheduling: true
+    pipeline_parallel_size: 1
+    language_model_only: true
+    generation_config: vllm
+    speculative:
+      enabled: false
+      method: ngram_gpu
+      num_speculative_tokens: 3
+      prompt_lookup_min: 2
+      prompt_lookup_max: 5
+
+domain:
+  prompt_view:
+    enabled: true
+    policy: head_tail_v1
+    policy_version: 1
+    head_tokens: 1024
+    generation_reserve_cap: 2048
+    safety_margin_tokens: 32
+    omission_marker: "\n[...context omitted...]\n"
+    overflow_behavior: strict_error
+  runner:
+    type: dual-vllm
+    generated_tokens: 1
+  base:
+    model:
+      id: qwen3-8b-base
+      path: /root/my_project/models/official-quantized/Qwen3-8B-AWQ
+    vllm:
+      cuda_visible_devices: "0"
+      tensor_parallel_size: 1
+      gpu_memory_utilization: 0.30
+      max_model_len: 1024
+      max_num_seqs: 4
+      max_num_batched_tokens: 1024
+      enable_prefix_caching: false
+      enforce_eager: false
+      max_logprobs: 1
+  domains:
+    - model:
+        id: qwen3-8b-domain-gas
+        version: local-qwen
+        path: /root/my_project/models/quantized/DomaingreaseV2-W4A16-GPTQ-AWQ-grease-v2-128
+      key: gas
+      service_id: domain-gas-local
+      description: gas domain model
+      mode: local
+      endpoint: {host: 127.0.0.1, port: 9101}
+      capabilities:
+        - sparse_logits_diff
+        - token_commit
+        - data_plane_v3
+        - prompt_view_v1
+        - independent_cache_progress_v1
+        - scheduler_target_fence_v1
+        - multi_token_commit_v1
+        - speculative_fusion_v1
+        - subquery_rollover_v1
+      vllm:
+        cuda_visible_devices: "1"
+        tensor_parallel_size: 1
+        gpu_memory_utilization: 0.35
+        max_model_len: 1024
+        max_num_seqs: 4
+        max_num_batched_tokens: 1024
+        enable_prefix_caching: false
+        enforce_eager: false
+        max_logprobs: 1

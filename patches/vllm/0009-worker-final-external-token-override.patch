@@ -1,0 +1,97 @@
+From: mm-infer-poc
+Subject: [PATCH 9/22] vllm: override final sampler output for token lists
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Move the Domain external-token gate out of the scalar Sampler path and apply
+it to the final SamplerOutput in GPUModelRunner. This preserves the Sampler's
+one-token internal shape while allowing the resident gate to publish a
+canonical list after normal or speculative sampling.
+
+diff --git a/vllm/v1/sample/sampler.py b/vllm/v1/sample/sampler.py
+--- a/vllm/v1/sample/sampler.py
++++ b/vllm/v1/sample/sampler.py
+@@ -108,14 +108,7 @@ class Sampler(nn.Module):
+         # with subsequent operations that may use these values as indices.
+         # This conversion is necessary because FlashInfer sampling operations
+         # return int32 (while PyTorch argmax and topk return int64).
+         sampled = sampled.long()
+-        from vllm.v1.sample.mm_infer_phase1_hook import (
+-            maybe_override_phase1_sampled_tokens,
+-        )
+-
+-        maybe_override_phase1_sampled_tokens(sampled_token_ids=sampled)
+-
+-
+         # Handle logprob_token_ids if specified (more efficient than full vocab)
+         # This is used by generative_scoring API to get logprobs for specific tokens
+         logprob_token_ids_tensors = None
+diff --git a/vllm/v1/sample/mm_infer_phase1_hook.py b/vllm/v1/sample/mm_infer_phase1_hook.py
+--- a/vllm/v1/sample/mm_infer_phase1_hook.py
++++ b/vllm/v1/sample/mm_infer_phase1_hook.py
+@@ -20,22 +20,6 @@ def maybe_capture_phase1_processed_logits(*, logits: "torch.Tensor") -> None:
+     capture_processed_logits(logits)
+ 
+ 
+-def maybe_override_phase1_sampled_tokens(
+-    *, sampled_token_ids: "torch.Tensor"
+-) -> None:
+-    """Replace Domain-side samples with the tokens committed by Main."""
+-
+-    if os.getenv("MM_INFER_PHASE1_EXTERNAL_TOKEN_GATE") != "1":
+-        return
+-
+-    _ensure_phase1_project_on_path()
+-    from mm_infer.vllm_bridge.resident_logits_hook import (
+-        override_with_external_tokens,
+-    )
+-
+-    override_with_external_tokens(sampled_token_ids)
+-
+-
+ def _ensure_phase1_project_on_path() -> None:
+     project_root = os.getenv("MM_INFER_PHASE1_PROJECT_ROOT")
+     if project_root is None:
+diff --git a/vllm/v1/worker/mm_infer_phase1_hook.py b/vllm/v1/worker/mm_infer_phase1_hook.py
+--- a/vllm/v1/worker/mm_infer_phase1_hook.py
++++ b/vllm/v1/worker/mm_infer_phase1_hook.py
+@@ -81,6 +81,22 @@ def maybe_bind_phase1_batch_rows(*, input_batch: object) -> None:
+     bind_batch_rows(list(getattr(input_batch, "req_ids", []) or []))
+ 
+ 
++def maybe_override_phase1_sampled_tokens(
++    *, sampled_token_ids: "torch.Tensor"
++) -> "torch.Tensor":
++    """Replace the final Domain sampler output with Main's canonical list."""
++
++    if os.getenv("MM_INFER_PHASE1_EXTERNAL_TOKEN_GATE") != "1":
++        return sampled_token_ids
++
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.resident_logits_hook import (
++        override_with_external_tokens,
++    )
++
++    return override_with_external_tokens(sampled_token_ids)
++
++
+ def _ensure_phase1_project_on_path() -> None:
+     project_root = os.getenv("MM_INFER_PHASE1_PROJECT_ROOT")
+     if project_root is None:
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -4201,10 +4201,14 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
+         with record_function_or_nullcontext("gpu_model_runner: sample"):
+             from vllm.v1.worker.mm_infer_phase1_hook import (
+                 maybe_bind_phase1_batch_rows,
++                maybe_override_phase1_sampled_tokens,
+             )
+ 
+             maybe_bind_phase1_batch_rows(input_batch=self.input_batch)
+             sampler_output = self._sample(logits, spec_decode_metadata)
++            sampler_output.sampled_token_ids = maybe_override_phase1_sampled_tokens(
++                sampled_token_ids=sampler_output.sampled_token_ids,
++            )
+ 
+         self._update_states_after_model_execute(
+             sampler_output.sampled_token_ids, scheduler_output

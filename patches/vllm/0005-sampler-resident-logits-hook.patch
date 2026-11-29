@@ -1,0 +1,88 @@
+From: mm-infer-poc
+Subject: [PATCH 5/22] vllm: expose processed logits resident hook
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Add a default-disabled hook immediately after logits processors and before
+sampling. The project bridge retains the processed row on its originating GPU
+for exact candidate gathering without a second forward pass.
+
+diff --git a/vllm/v1/sample/sampler.py b/vllm/v1/sample/sampler.py
+--- a/vllm/v1/sample/sampler.py
++++ b/vllm/v1/sample/sampler.py
+@@ -93,6 +93,12 @@ class Sampler(nn.Module):
+         logits = self.apply_logits_processors(
+             logits, sampling_metadata, predict_bonus_token
+         )
++        from vllm.v1.sample.mm_infer_phase1_hook import (
++            maybe_capture_phase1_processed_logits,
++        )
++
++        maybe_capture_phase1_processed_logits(logits=logits)
++
+         # Sample the next token.
+         sampled, processed_logprobs = self.sample(logits, sampling_metadata)
+         if processed_logprobs is not None:
+@@ -109,6 +115,12 @@ class Sampler(nn.Module):
+         # return int32 (while PyTorch argmax and topk return int64).
+         sampled = sampled.long()
+-
++        from vllm.v1.sample.mm_infer_phase1_hook import (
++            maybe_override_phase1_sampled_tokens,
++        )
++
++        maybe_override_phase1_sampled_tokens(sampled_token_ids=sampled)
++
++
+         # Handle logprob_token_ids if specified (more efficient than full vocab)
+         # This is used by generative_scoring API to get logprobs for specific tokens
+         logprob_token_ids_tensors = None
+diff --git a/vllm/v1/sample/mm_infer_phase1_hook.py b/vllm/v1/sample/mm_infer_phase1_hook.py
+new file mode 100644
+--- /dev/null
++++ b/vllm/v1/sample/mm_infer_phase1_hook.py
+@@ -0,0 +1,45 @@
++from __future__ import annotations
++
++import os
++import sys
++from pathlib import Path
++from typing import TYPE_CHECKING
++
++if TYPE_CHECKING:
++    import torch
++
++
++def maybe_capture_phase1_processed_logits(*, logits: "torch.Tensor") -> None:
++    """Default-disabled bridge for post-processor resident logits."""
++
++    if os.getenv("MM_INFER_PHASE1_RESIDENT_LOGITS_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.resident_logits_hook import capture_processed_logits
++
++    capture_processed_logits(logits)
++
++
++def maybe_override_phase1_sampled_tokens(
++    *, sampled_token_ids: "torch.Tensor"
++) -> None:
++    """Replace Domain-side samples with the tokens committed by Main."""
++
++    if os.getenv("MM_INFER_PHASE1_EXTERNAL_TOKEN_GATE") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++    from mm_infer.vllm_bridge.resident_logits_hook import (
++        override_with_external_tokens,
++    )
++
++    override_with_external_tokens(sampled_token_ids)
++
++
++def _ensure_phase1_project_on_path() -> None:
++    project_root = os.getenv("MM_INFER_PHASE1_PROJECT_ROOT")
++    if project_root is None:
++        project_root = str(Path(__file__).resolve().parents[5])
++    if project_root not in sys.path:
++        sys.path.insert(0, project_root)

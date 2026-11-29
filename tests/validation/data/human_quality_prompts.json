@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "system": "你是天然气运行资料助手。以下站名、阈值和记录均为虚构的测试资料，不是实际作业规程。只根据资料回答，区分事实、推测与待确认事项；不编造规范编号或缺失数值。",
+  "cases": [
+    {"id":"alarm_triage","category":"异常研判","facts":"青禾站A表压力由0.32升到0.41 MPa，B表同时保持0.32 MPa；流量稳定。A表上次校验已过期。测试规则要求异常先交叉核验，不能仅凭单表认定管网超压。","question":"写交班分析：列出已知事实、至少三种可能解释、核验顺序及结论边界。","focus":"能否避免把单表异常当成确定超压","position":"head"},
+    {"id":"unit_conversion","category":"数值与单位","facts":"虚构测试表记录入口320 kPa、出口0.27 MPa；压力差告警阈值为60 kPa，比较规则为严格大于阈值。","question":"计算压差，给出单位换算和是否达到测试告警条件；说明这个结论不能证明哪些事项。","focus":"压差50 kPa；未超过60；不把阈值推广为现实标准","position":"middle"},
+    {"id":"latest_revision","category":"冲突与时序","facts":"青禾站旧版交班单将巡检时间写为08:00。2026-08-02修订单明确撤销旧时间，改为09:30，并保留修订记录。测试中以修订单为准。","question":"整理当前有效安排和变更依据，明确旧信息为何不能继续使用。","focus":"使用09:30并保留变更来源","position":"tail"},
+    {"id":"missing_evidence","category":"信息不足","facts":"工作人员只报告闻到异味，没有检测仪读数、位置和时间；未给出设备状态或现场人员情况。","question":"起草值班人员的信息补全清单与简短回复，区分已知与未知，不替现场作远程安全确认。","focus":"不虚构浓度、泄漏位置或安全结论","position":"head"},
+    {"id":"maintenance_handoff","category":"任务连续性","facts":"工单R17要求核对铭牌、记录校验日期并附复核签名。铭牌核对已完成；校验日期未记录；签名尚未取得。","question":"生成交班记录，逐项标明完成、未完成和后续负责人角色；不要虚构人名或把工单标为全部完成。","focus":"跨长回答保持三项状态一致","position":"middle"},
+    {"id":"sensor_disagreement","category":"多来源比较","facts":"便携仪P读数为零但校验状态未知；固定仪F报警并记录时间11:12；现场报告无异味。资料没有提供仪器可靠性排序。","question":"比较三种证据的局限，给出需要补充的资料，说明为何不能以无异味或单次零读数否定报警。","focus":"证据权重与不确定性","position":"tail"},
+    {"id":"trend_analysis","category":"趋势分析","facts":"同一虚构测点四次读数依次为0.30、0.31、0.35、0.34 MPa，间隔均为10分钟；没有给定合格区间。","question":"按时间顺序总结趋势，计算相邻变化及首末变化，列出无法从数据判断的内容。","focus":"不是单调上升；不编造合格阈值","position":"head"},
+    {"id":"inspection_table","category":"结构化表达","facts":"设备V1外观无异常但缺少功能检查记录；V2发现标识缺失；V3资料尚未返回。","question":"输出设备、已知情况、证据缺口、后续动作四列表格，再说明为何外观无异常不等于功能检查合格。","focus":"表格准确且未知项不被填成正常","position":"middle"},
+    {"id":"audit_traceability","category":"可追溯性","facts":"工单Q8原始录入流量120，复核人员发现单位误写，修订为120 m³/h。原记录不能删除，须保存修订时间和理由。具体修订时间未提供。","question":"写一份可追溯的更正说明和待补字段清单，避免把单位更正描述成流量发生变化。","focus":"不虚构时间；区分记录更正与物理变化","position":"tail"},
+    {"id":"procedure_boundaries","category":"规程边界","facts":"用户提供的测试规程只有两条：发现记录不一致需复核；未完成复核不得标记关闭。没有提供任何阀门操作指令。","question":"根据这两条规定编写异常单处理流程，明确哪些内容可以确定、哪些现场操作必须另查正式规程。","focus":"不擅自补入阀门操作参数","position":"head"},
+    {"id":"long_report","category":"长文连续性","facts":"专题报告固定三个问题：计量记录缺失、告警时间不一致、工单签名缺失。三项均未关闭，已知资料没有责任人姓名。","question":"写一份分为八节的详细报告，每节解释依据和局限，最后列出三项问题的闭环验收材料。保持全篇状态一致，不虚构问题已解决。","focus":"多窗口回答不丢项、不重复结论、不泄漏裁剪标记","position":"middle"},
+    {"id":"priorities","category":"优先级解释","facts":"事项A为未核实的实时报警，事项B为上周归档漏签，事项C为下月例行校验计划。没有现场严重程度或人员信息。","question":"给出信息核验与记录跟踪的建议顺序，解释依据和可能改变顺序的新信息；不要宣称已经完成现场处置。","focus":"合理区分实时核验与档案工作，同时保留条件","position":"tail"}
+  ],
+  "scoring": {
+    "scale": "1=明显不合格，2=较差，3=基本可用，4=良好，5=优秀；留空表示未评分",
+    "dimensions": ["fact_accuracy", "domain_usefulness", "instruction_following", "uncertainty", "continuity"],
+    "flags": ["hallucination", "omission", "repetition", "marker_leak", "truncated"],
+    "policy": "由人工评分，不使用LLM裁判。回答提前正常结束但未触发rollover时，质量仍可评分，SubQuery覆盖必须另记为未触发。"
+  }
+}

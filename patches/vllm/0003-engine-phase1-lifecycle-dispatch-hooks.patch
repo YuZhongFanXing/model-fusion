@@ -1,0 +1,228 @@
+From: mm-infer-poc
+Subject: [PATCH 3/22] vllm: add Phase 1 EngineCore lifecycle hooks
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Add default-disabled EngineCore hooks for request lifecycle, scheduler-step
+dispatch, and optional EngineCore debugpy startup. Hook implementations defer
+to mm_infer.vllm_bridge only when their environment flags are enabled.
+
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+index 36864ba73..63ebcc06f 100644
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -351,6 +351,11 @@ class EngineCore:
+         # TODO: The scheduler doesn't really need to know the
+         # specific finish reason, TBD whether we propagate that
+         # (i.e. client-aborted vs stop criteria met).
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_abort_phase1_request_sessions,
++        )
++
++        maybe_abort_phase1_request_sessions(request_ids=request_ids)
+         self.scheduler.finish_requests(request_ids, RequestStatus.FINISHED_ABORTED)
+ 
+     @contextmanager
+@@ -411,6 +416,11 @@ class EngineCore:
+         if not self.scheduler.has_requests():
+             return {}, False
+         scheduler_output = self.scheduler.schedule()
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_register_phase1_step_dispatch,
++        )
++
++        maybe_register_phase1_step_dispatch(scheduler_output=scheduler_output)
+         future = self.model_executor.execute_model(scheduler_output, non_block=True)
+         grammar_output = self.scheduler.get_grammar_bitmask(scheduler_output)
+         with (
+@@ -427,6 +437,12 @@ class EngineCore:
+         engine_core_outputs = self.scheduler.update_from_output(
+             scheduler_output, model_output
+         )
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_finish_phase1_request_sessions,
++        )
++
++        for outputs in engine_core_outputs.values():
++            maybe_finish_phase1_request_sessions(engine_core_outputs=outputs)
+ 
+         return engine_core_outputs, scheduler_output.total_num_scheduled_tokens > 0
+ 
+@@ -469,6 +485,11 @@ class EngineCore:
+         deferred_scheduler_output = None
+         if self.scheduler.has_requests():
+             scheduler_output = self.scheduler.schedule()
++            from vllm.v1.engine.mm_infer_phase1_hook import (
++                maybe_register_phase1_step_dispatch,
++            )
++
++            maybe_register_phase1_step_dispatch(scheduler_output=scheduler_output)
+             with self.log_error_detail(scheduler_output):
+                 exec_future = self.model_executor.execute_model(
+                     scheduler_output, non_block=True
+@@ -531,6 +552,12 @@ class EngineCore:
+         engine_core_outputs = self.scheduler.update_from_output(
+             scheduler_output, model_output
+         )
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_finish_phase1_request_sessions,
++        )
++
++        for outputs in engine_core_outputs.values():
++            maybe_finish_phase1_request_sessions(engine_core_outputs=outputs)
+ 
+         # NOTE(nick): We can either handle the deferred tasks here or save
+         # in a field and do it immediately once step_with_batch_queue is
+@@ -777,6 +804,14 @@ class EngineCore:
+             )
+ 
+         req = Request.from_engine_core_request(request, self.request_block_hasher)
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_open_phase1_request_session,
++        )
++
++        maybe_open_phase1_request_session(
++            request=request,
++            vllm_config=self.vllm_config,
++        )
+         if req.use_structured_output:
+             # Note on thread safety: no race condition.
+             # `grammar_init` is only invoked in input processing thread. For
+@@ -873,6 +908,12 @@ class EngineCoreProc(EngineCore):
+                 )
+             self._init_data_parallel(vllm_config)
+ 
++            from vllm.v1.engine.mm_infer_phase1_hook import (
++                maybe_start_phase1_enginecore_debugpy,
++            )
++
++            maybe_start_phase1_enginecore_debugpy(engine_index=engine_index)
++
+             super().__init__(
+                 vllm_config,
+                 executor_class,
+diff --git a/vllm/v1/engine/mm_infer_phase1_hook.py b/vllm/v1/engine/mm_infer_phase1_hook.py
+new file mode 100644
+index 000000000..06fd4c770
+--- /dev/null
++++ b/vllm/v1/engine/mm_infer_phase1_hook.py
+@@ -0,0 +1,120 @@
++from __future__ import annotations
++
++import os
++import sys
++from pathlib import Path
++
++_DEBUGPY_STARTED = False
++
++
++def maybe_start_phase1_enginecore_debugpy(*, engine_index: int = 0) -> None:
++    """Start debugpy inside the EngineCore process when explicitly requested."""
++
++    global _DEBUGPY_STARTED
++    if _DEBUGPY_STARTED:
++        return
++    raw_port = os.getenv("MM_INFER_PHASE1_ENGINECORE_DEBUGPY_PORT", "").strip()
++    if not raw_port:
++        return
++
++    try:
++        port = int(raw_port) + int(engine_index)
++    except ValueError:
++        print(
++            f"invalid MM_INFER_PHASE1_ENGINECORE_DEBUGPY_PORT={raw_port!r}",
++            file=sys.stderr,
++            flush=True,
++        )
++        return
++
++    try:
++        import debugpy
++
++        debugpy.listen(("127.0.0.1", port))
++        _DEBUGPY_STARTED = True
++        print(
++            f"MM_INFER Phase1 EngineCore debugpy listening on 127.0.0.1:{port}",
++            flush=True,
++        )
++        if os.getenv("MM_INFER_PHASE1_ENGINECORE_DEBUGPY_WAIT") == "1":
++            debugpy.wait_for_client()
++    except Exception as exc:  # pragma: no cover - diagnostic path.
++        print(
++            "failed to start MM_INFER Phase1 EngineCore debugpy: "
++            f"{type(exc).__name__}: {exc}",
++            file=sys.stderr,
++            flush=True,
++        )
++
++
++def maybe_register_phase1_step_dispatch(*, scheduler_output: object) -> None:
++    """Default-disabled bridge for mm-infer phase-1 scheduler dispatch."""
++
++    if os.getenv("MM_INFER_PHASE1_DISPATCH_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.dispatch_hook import register_from_vllm
++
++    register_from_vllm(scheduler_output=scheduler_output)
++
++
++def maybe_open_phase1_request_session(
++    *,
++    request: object,
++    vllm_config: object,
++) -> None:
++    """Default-disabled bridge for mm-infer phase-1 request open."""
++
++    if os.getenv("MM_INFER_PHASE1_LIFECYCLE_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.lifecycle_hook import open_from_vllm
++
++    open_from_vllm(request=request, vllm_config=vllm_config)
++
++
++def maybe_abort_phase1_request_sessions(
++    *,
++    request_ids: list[str],
++) -> None:
++    """Default-disabled bridge for mm-infer phase-1 request abort."""
++
++    if os.getenv("MM_INFER_PHASE1_LIFECYCLE_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.lifecycle_hook import abort_from_vllm
++
++    abort_from_vllm(
++        request_ids=request_ids,
++        error_code="RequestAborted",
++        error_message="vLLM request aborted",
++    )
++
++
++def maybe_finish_phase1_request_sessions(*, engine_core_outputs: object) -> None:
++    """Default-disabled bridge for mm-infer phase-1 request finish."""
++
++    if os.getenv("MM_INFER_PHASE1_LIFECYCLE_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.lifecycle_hook import finish_from_vllm
++
++    finish_from_vllm(engine_core_outputs=engine_core_outputs)
++
++
++def _ensure_phase1_project_on_path() -> None:
++    project_root = os.getenv("MM_INFER_PHASE1_PROJECT_ROOT")
++    if project_root is None:
++        # .../third_party/vllm/vllm/v1/engine/mm_infer_phase1_hook.py
++        # -> repo root is parents[5].
++        project_root = str(Path(__file__).resolve().parents[5])
++    if project_root not in sys.path:
++        sys.path.insert(0, project_root)

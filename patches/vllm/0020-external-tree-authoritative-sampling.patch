@@ -1,0 +1,32 @@
+From: mm-infer maintainers
+Subject: [PATCH 20/22] Skip discarded native sampling for authoritative external trees
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -4242,7 +4242,23 @@
+                 maybe_override_phase1_sampled_tokens,
+             )
+ 
+-            sampler_output = self._sample(logits, spec_decode_metadata)
++            external_tokens = None
++            if self.speculative_config and self.speculative_config.use_external_tree():
++                from mm_infer.vllm_bridge.resident_logits_hook import (
++                    maybe_skip_external_tree_sampling,
++                )
++                external_tokens = maybe_skip_external_tree_sampling(
++                    logits=logits,
++                    request_ids=self.input_batch.req_ids,
++                    sampling_metadata=self.input_batch.sampling_metadata,
++                    spec_decode_metadata=spec_decode_metadata,
++                )
++            sampler_output = (
++                self._sample(logits, spec_decode_metadata)
++                if external_tokens is None else SamplerOutput(
++                    sampled_token_ids=external_tokens, logprobs_tensors=None
++                )
++            )
+             sampler_output.sampled_token_ids = maybe_override_phase1_sampled_tokens(
+                 sampled_token_ids=sampler_output.sampled_token_ids,
+             )

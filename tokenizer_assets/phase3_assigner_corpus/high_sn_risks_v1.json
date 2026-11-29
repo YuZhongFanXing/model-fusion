@@ -1,0 +1,14 @@
+{
+  "schema": "phase3.assigner.high_sn_risks.v1",
+  "source": "README.md#昂贵-forward-与高-assigner-质量-token",
+  "minimum_repetitions": 20,
+  "items": [
+    {"item_id": "gas-gas-text-v2-046", "kind": "expensive", "seed": 41, "step": 24, "domain_s_n": 0.1891, "base_s_n": 0.3195},
+    {"item_id": "structured-const-003", "kind": "expensive", "seed": 41, "step": 25, "domain_s_n": 0.6848, "base_s_n": 0.5826},
+    {"item_id": "prose-wikitext-2101", "kind": "expensive", "seed": 23, "step": 16, "domain_s_n": 0.4979, "base_s_n": 0.6525},
+    {"item_id": "gas-gas-text-v2-038", "kind": "expensive", "seed": 41, "step": 31, "domain_s_n": 0.6071, "base_s_n": 0.3562},
+    {"item_id": "prose-wikitext-0408", "kind": "high_s_n", "seed": 17, "step": 14, "domain_s_n": 0.9975, "base_s_n": 1.0},
+    {"item_id": "prose-wikitext-3959", "kind": "high_s_n", "seed": 23, "step": 9, "domain_s_n": 0.9859, "base_s_n": 0.9702},
+    {"item_id": "gas-gas-text-v1-024", "kind": "high_s_n", "seed": 17, "step": 20, "domain_s_n": 0.8815, "base_s_n": 0.994}
+  ]
+}

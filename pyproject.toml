@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mm-infer-poc"
+version = "0.1.0"
+description = "Multi-model cooperative inference runtime"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.100",
+  "httpx>=0.28",
+  "uvicorn>=0.23",
+  "PyYAML>=6.0",
+]
+
+[project.scripts]
+mm-infer-main = "mm_infer.cli.main:main"
+mm-infer-domain = "mm_infer.cli.domain:main"
+mm-infer-gateway = "mm_infer.cli.gateway:main"
+mm-infer-control-plane = "mm_infer.cli.control_plane:main"
+mm-infer-diagnose = "mm_infer.cli.diagnose:main"
+mm-infer-generate-proto = "mm_infer.maintenance.proto_codegen:main"
+mm-infer-verify-vllm-patches = "mm_infer.maintenance.vllm_patch_manifest:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

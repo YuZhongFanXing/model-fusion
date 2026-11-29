@@ -1,0 +1,62 @@
+From: mm-infer-poc
+Subject: [PATCH 11/22] vllm: preserve externally injected ngram drafts
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Mark scheduler drafts injected by the Domain target fence so the ngram_gpu
+worker does not trim them using the previous internal drafter result. Internal
+drafts retain the upstream invalid-slot trimming behavior.
+
+diff --git a/vllm/v1/core/sched/output.py b/vllm/v1/core/sched/output.py
+--- a/vllm/v1/core/sched/output.py
++++ b/vllm/v1/core/sched/output.py
+@@ -264,6 +264,9 @@ class SchedulerOutput:
+     # performed by the ngram_gpu worker before sampling.
+     mm_infer_dispatch_id: int = 0
+     mm_infer_step_id: int = 0
++    # Requests whose speculative tokens were injected by the target fence.
++    # ngram_gpu must not trim these using its previous internal draft count.
++    mm_infer_external_draft_request_ids: tuple[str, ...] = ()
+ 
+     @classmethod
+     def make_empty(cls) -> "SchedulerOutput":
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -978,6 +978,15 @@ class Scheduler(SchedulerInterface):
+             finished_req_ids=self.finished_req_ids,
+             free_encoder_mm_hashes=self.encoder_cache_manager.get_freed_mm_hashes(),
+             new_block_ids_to_zero=new_block_ids_to_zero,
++            mm_infer_external_draft_request_ids=tuple(
++                request_id
++                for request_id in scheduled_spec_decode_tokens
++                if (
++                    (target := self._mm_infer_request_targets.get(request_id))
++                    is not None
++                    and target.external_draft_token_ids
++                )
++            ),
+         )
+ 
+         # NOTE(Kuntai): this function is designed for multiple purposes:
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -1206,12 +1206,18 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
+         ):
+             for req_id, toks in scheduled_spec_tokens.items():
+                 original_num_spec_per_req[req_id] = len(toks)
++            external_drafts = {
++                req_id: scheduled_spec_tokens.pop(req_id)
++                for req_id in scheduler_output.mm_infer_external_draft_request_ids
++                if req_id in scheduled_spec_tokens
++            }
+             update_scheduler_for_invalid_drafts(
+                 self._num_valid_draft_tokens_event,
+                 self._num_valid_draft_tokens_cpu,
+                 scheduler_output,
+                 self.input_batch.req_id_to_index,
+             )
++            scheduled_spec_tokens.update(external_drafts)
+         if self.use_async_spec_decode:
+             self.prev_num_draft_tokens.np.fill(0)
+ 

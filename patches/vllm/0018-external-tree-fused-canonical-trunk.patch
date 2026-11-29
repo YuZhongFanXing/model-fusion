@@ -1,0 +1,42 @@
+From: mm-infer-poc
+Subject: [PATCH 18/22] fuse canonical suffix with external-tree attention
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+index 1b1d653..42b1baf 100644
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -1035,7 +1035,9 @@ class Scheduler(SchedulerInterface):
+                     continue
+                 expected = target.external_draft_token_ids
+                 if (
+-                    num_scheduled_tokens.get(request_id) != len(expected) + 1
++                    num_scheduled_tokens.get(request_id)
++                    != len(expected) + self.requests[request_id].num_tokens
++                    - self.requests[request_id].num_computed_tokens
+                     or tuple(scheduled_spec_decode_tokens.get(request_id, ()))
+                     != expected
+                 ):
+@@ -1870,7 +1872,7 @@ class Scheduler(SchedulerInterface):
+             request = self.requests[request_id]
+             if (
+                 len(external_draft) != self.num_spec_tokens
+-                or request.num_computed_tokens != request.num_tokens - 1
++                or request.num_computed_tokens >= request.num_tokens
+                 or max_computed_tokens != request.num_tokens + len(external_draft)
+                 or max_computed_tokens > self.max_model_len - 1
+             ):
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+index 204b91b..8e08785 100644
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -3852,5 +3852,9 @@ class GPUModelRunner(
+             record_function_or_nullcontext("gpu_model_runner: preprocess"),
+             self.synchronize_input_prep(),
+         ):
++            # The tree mask and decode threshold must precede batch reordering.
++            if self.speculative_config and self.speculative_config.use_external_tree():
++                from mm_infer.vllm_bridge.external_tree_state import prepare_tree_attention
++                prepare_tree_attention(self, scheduler_output)
+             # Update persistent batch states.
+             deferred_state_corrections_fn = self._update_states(scheduler_output)

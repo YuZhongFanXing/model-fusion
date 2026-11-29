@@ -1,0 +1,73 @@
+From: mm-infer-poc
+Subject: [PATCH 6/22] vllm: isolate asynchronous Domain request failures
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Drain Phase 1 asynchronous Domain failures at the EngineCore boundary. Failed
+requests are finished with FINISHED_ERROR and receive an error output without
+terminating other requests or the EngineCore process.
+
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -433,6 +433,11 @@ class EngineCore:
+ 
+         # Before processing the model output, process any aborts that happened
+         # during the model execution.
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_fail_phase1_requests,
++        )
++
++        maybe_fail_phase1_requests(engine_core=self)
+         self._process_aborts_queue()
+         engine_core_outputs = self.scheduler.update_from_output(
+             scheduler_output, model_output
+@@ -548,6 +553,11 @@ class EngineCore:
+ 
+         # Before processing the model output, process any aborts that happened
+         # during the model execution.
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_fail_phase1_requests,
++        )
++
++        maybe_fail_phase1_requests(engine_core=self)
+         self._process_aborts_queue()
+         engine_core_outputs = self.scheduler.update_from_output(
+             scheduler_output, model_output
+diff --git a/vllm/v1/engine/mm_infer_phase1_hook.py b/vllm/v1/engine/mm_infer_phase1_hook.py
+--- a/vllm/v1/engine/mm_infer_phase1_hook.py
++++ b/vllm/v1/engine/mm_infer_phase1_hook.py
+@@ -59,6 +59,34 @@ def maybe_register_phase1_step_dispatch(*, scheduler_output: object) -> None:
+     register_from_vllm(scheduler_output=scheduler_output)
+ 
+ 
++def maybe_fail_phase1_requests(*, engine_core: object) -> None:
++    """Finish Domain dispatch failures without terminating EngineCore."""
++
++    if os.getenv("MM_INFER_PHASE1_DISPATCH_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.dispatch_hook import take_failed_request_ids
++
++    request_ids = take_failed_request_ids()
++    if not request_ids:
++        return
++
++    from vllm.v1.request import RequestStatus
++
++    failed_requests = engine_core.scheduler.finish_requests(
++        request_ids, RequestStatus.FINISHED_ERROR
++    )
++    request_ids_by_client: dict[int, list[str]] = {}
++    for request_id, client_index in failed_requests:
++        request_ids_by_client.setdefault(client_index, []).append(request_id)
++    for client_index, client_request_ids in request_ids_by_client.items():
++        engine_core._send_error_outputs_to_client(
++            client_request_ids, client_index
++        )
++
++
+ def maybe_open_phase1_request_session(
+     *,
+     request: object,

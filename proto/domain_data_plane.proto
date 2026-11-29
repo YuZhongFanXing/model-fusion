@@ -1,0 +1,296 @@
+syntax = "proto3";
+
+package mm_infer.domain_data_plane.v1;
+
+// Main-to-Domain request lifecycle. Protocol v3 is carried in message fields;
+// the package suffix is the stable gRPC service namespace.
+service DomainDataPlane {
+  rpc OpenRequest(OpenDomainRequest) returns (OpenDomainRequestResponse);
+  rpc AdvanceBatch(MainToDomainBatch) returns (DomainBatchResult);
+  rpc AbortRequest(DomainAbortRequest) returns (DomainAbortAck);
+}
+
+// Request open and deterministic Domain PromptView identity.
+message OpenDomainRequest {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  string domain_id = 3;
+  string model_name = 4;
+  repeated int32 prompt_token_ids = 5;
+  string tokenizer_id = 6;
+  string prompt_hash = 7;
+  string cache_salt = 8;
+  string sampling_params_ref = 9;
+  PromptViewDescriptorWire prompt_view = 10;
+}
+
+message OpenDomainRequestResponse {
+  bool accepted = 1;
+  string request_id = 2;
+  string domain_id = 3;
+  string error_code = 4;
+  string error_message = 5;
+  uint32 protocol_version = 6;
+  PromptViewAckWire prompt_view_ack = 7;
+}
+
+message TokenSpanWire {
+  int32 start = 1;
+  int32 end = 2;
+}
+
+message PromptViewDescriptorWire {
+  int64 subquery_id = 1;
+  int64 revision = 2;
+  string view_id = 3;
+  string policy_id = 4;
+  int32 policy_version = 5;
+  string tokenizer_id = 6;
+  string source_prompt_hash = 7;
+  int32 source_token_count = 8;
+  string domain_prompt_hash = 9;
+  int32 domain_token_count = 10;
+  int32 domain_context_limit = 11;
+  int32 output_reserve = 12;
+  int32 safety_margin = 13;
+  int32 prompt_budget = 14;
+  repeated TokenSpanWire kept_spans = 15;
+  repeated TokenSpanWire omitted_spans = 16;
+  int64 canonical_start_index = 17;
+  string parent_view_id = 18;
+  int64 source_output_token_count = 19;
+  string source_output_hash = 20;
+  string source_kind = 21;
+  int32 hard_next_token_guard = 22;
+}
+
+message PromptViewAckWire {
+  string request_id = 1;
+  int64 subquery_id = 2;
+  int64 revision = 3;
+  string view_id = 4;
+  string domain_prompt_hash = 5;
+  int32 domain_token_count = 6;
+}
+
+message CanonicalIdentityWire {
+  string request_id = 1;
+  int64 subquery_id = 2;
+  int64 revision = 3;
+  string view_id = 4;
+  int64 canonical_index = 5;
+}
+
+// Per-engine cache observation and the canonical sparse correction payload.
+message PrefixCacheReportWire {
+  uint32 protocol_version = 1;
+  string service_id = 2;
+  string request_id = 3;
+  string tokenizer_id = 4;
+  string prompt_hash = 5;
+  int32 prompt_len = 6;
+  int32 block_size = 7;
+  bool prefix_cache_enabled = 8;
+  int32 num_local_cached_tokens = 9;
+  int32 num_external_cached_tokens = 10;
+  string cache_salt = 11;
+}
+
+message SparseDiffWire {
+  reserved 7, 17;
+  reserved "candidate_strategy", "tfs_mask_strategy";
+  string mode = 1;
+  string score_space = 2;
+  repeated int32 token_ids = 3;
+  repeated float deltas = 4;
+  int32 mask_token_count = 5;
+  int32 payload_bytes = 6;
+  int32 candidate_token_count = 8;
+  int32 filtered_token_count = 9;
+  int32 special_filtered_count = 10;
+  int32 control_filtered_count = 11;
+  double base_mass = 12;
+  double domain_mass = 13;
+  double entropy_base = 14;
+  double entropy_domain = 15;
+  string early_exit_reason = 16;
+  int32 effective_vocab_size = 18;
+}
+
+// Main-authored logical target, independent Base/Domain progress, and optional
+// speculative K+1 verification results.
+message MainToDomainStep {
+  reserved 5 to 8, 12, 15;
+  reserved "tokens_to_advance", "token_start", "token_end", "logits_index",
+      "cache_report_main", "cache_instruction";
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  int64 step_id = 3;
+  string domain_id = 4;
+  bool is_generate_step = 9;
+  bool expects_diff = 10;
+  bool expects_commit = 11;
+  int64 dispatch_id = 13;
+  int32 batch_index = 14;
+  RequestTargetWire request_target = 16;
+}
+
+message DomainStepResult {
+  reserved 5, 6, 16;
+  reserved "tokens_advanced", "cache_report_domain", "cache_instruction_result";
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  int64 step_id = 3;
+  string domain_id = 4;
+  SparseDiffWire sparse_diff = 7;
+  string sparse_diff_mode = 8;
+  string score_space = 9;
+  int32 mask_token_count = 10;
+  int32 payload_bytes = 11;
+  double diff_latency_ms = 12;
+  string error_code = 13;
+  string error_message = 14;
+  int64 dispatch_id = 15;
+  CanonicalIdentityWire canonical_identity = 17;
+  DomainProgressBundleWire progress_bundle = 18;
+  VerificationDiffBundleWire verification_bundle = 19;
+  // Phase 3 cross-tokenizer payload. Numbers are 20+ because field 19 is
+  // owned by the Phase 2 verification bundle on this line.
+  SparseMainVocabDistWire sparse_main_vocab_dist = 20;
+  int32 wasted_forwards = 21;
+  int32 rebuild_events = 22;
+}
+
+message Phase3MassLedgerWire {
+  double remaining = 1;
+  double committed = 2;
+  double unknown = 3;
+  double impossible = 4;
+  double ngram = 5;
+  double dropped = 6;
+  double dropped_topk = 7;
+  double dropped_theta = 8;
+  double dropped_numeric = 9;
+}
+
+message SparseMainVocabDistWire {
+  repeated int32 token_ids = 1;
+  repeated float domain_logprobs = 2;
+  repeated float base_logprobs = 3;
+  Phase3MassLedgerWire domain_ledger = 4;
+  Phase3MassLedgerWire base_ledger = 5;
+  int32 forward_count = 6;
+  int32 round_depth = 7;
+  bool reached_max_depth = 8;
+  double committer_seconds = 9;
+  double assigner_seconds = 10;
+  double tree_forward_seconds = 11;
+  double payload_ready_seconds = 12;
+  reserved 13;
+  reserved "physical_forward_count";
+  Phase3WorkSnapshotWire work = 14;
+}
+
+message Phase3RoleWorkWire {
+  uint64 initial_prefill_forwards = 1;
+  uint64 initial_prefill_slots = 2;
+  uint64 canonical_warm_forwards = 3;
+  uint64 canonical_warm_slots = 4;
+  uint64 verification_forwards = 5;
+  uint64 verification_slots = 6;
+}
+
+message Phase3WorkSnapshotWire {
+  uint64 snapshot_index = 1;
+  bool complete = 2;
+  Phase3RoleWorkWire base = 3;
+  Phase3RoleWorkWire domain = 4;
+}
+
+message EngineProgressWire {
+  CanonicalIdentityWire canonical_identity = 1;
+  string engine_role = 2;
+  string phase = 3;
+  int32 num_computed_tokens = 4;
+  int64 progress_epoch = 5;
+  PrefixCacheReportWire cache_observation = 6;
+}
+
+message DomainProgressBundleWire {
+  CanonicalIdentityWire canonical_identity = 1;
+  EngineProgressWire base = 2;
+  EngineProgressWire domain_model = 3;
+}
+
+message RequestTargetWire {
+  CanonicalIdentityWire canonical_identity = 1;
+  string phase = 2;
+  int32 max_computed_tokens = 3;
+  int64 target_epoch = 4;
+  repeated int32 proposal_token_ids = 5;
+  string proposal_hash = 6;
+}
+
+message VerificationDiffPositionWire {
+  int32 position_index = 1;
+  string position_kind = 2;
+  string prefix_hash = 3;
+  SparseDiffWire sparse_diff = 4;
+}
+
+message VerificationDiffBundleWire {
+  CanonicalIdentityWire canonical_identity = 1;
+  int64 dispatch_id = 2;
+  repeated int32 proposal_token_ids = 3;
+  string proposal_hash = 4;
+  repeated VerificationDiffPositionWire positions = 5;
+}
+
+// Batched canonical commit plus the next logical target for each request.
+message MainToDomainAdvance {
+  reserved 10;
+  reserved "cache_instruction";
+  string request_id = 1;
+  int64 previous_step_id = 2;
+  repeated int32 committed_token_ids = 3;
+  bool finished = 4;
+  string finish_reason = 5;
+  bool has_next_step = 6;
+  MainToDomainStep next_step = 7;
+  int64 previous_dispatch_id = 8;
+  int64 cancel_dispatch_id = 9;
+  CanonicalIdentityWire canonical_identity = 11;
+}
+
+message MainToDomainBatch {
+  uint32 protocol_version = 1;
+  string domain_id = 2;
+  int64 batch_id = 3;
+  repeated MainToDomainAdvance entries = 4;
+}
+
+message DomainBatchResult {
+  reserved 5, 8;
+  reserved "commit_acks", "cache_instruction_results";
+  uint32 protocol_version = 1;
+  string domain_id = 2;
+  int64 batch_id = 3;
+  repeated DomainStepResult step_results = 4;
+  string error_code = 6;
+  string error_message = 7;
+}
+
+// Request-scoped emergency cleanup outside the normal terminal batch path.
+message DomainAbortRequest {
+  uint32 protocol_version = 1;
+  string request_id = 2;
+  string domain_id = 3;
+  string error_code = 4;
+  string error_message = 5;
+}
+
+message DomainAbortAck {
+  bool ok = 1;
+  string request_id = 2;
+  string domain_id = 3;
+}

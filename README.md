@@ -1,59 +1,75 @@
-# 多模型融合推理：项目全貌与演进
+# 多模型融合推理
 
-本仓库是**说明文档仓库**，用于解释 JMuse 多模型融合推理的设计、演进、失败与修正。这里不包含推理源码、模型权重或可直接启动的服务。实际实现以 [jmuse-fusion 的 DSX 分支](https://gitlab.jmuse.cn/developers/jmuse-fusion/-/tree/feat/dsx-agent-interrupt-256k?ref_type=heads) 及其锁定的运行制品为准。
+> 本仓库同时包含源码与项目演进说明。代码快照来自 GitLab `jmuse-fusion` 的
+> `feat/dsx-agent-interrupt-256k` 分支提交 `e4ec148c22267d5acad71ddef2b400f16a7d89e7`。
+> 新读者可先看[全貌总览](docs/00-overview.md)、[演进时间轴](docs/01-history.md)、
+> [逐 token 融合机制](docs/02-how-it-works.md)和[当前 API/部署边界](docs/03-current-system.md)。
 
-## 一分钟理解
+当前基线使用 **DeepSeek DSX Main + llama.cpp Qwen3.5 Base/Domain**，通过 vLLM 调度和
+Gateway 提供 OpenAI-compatible JSON/SSE 接口。Main 决定最终输出，领域模型通过跨 tokenizer
+概率转换和稀疏差分参与逐 token 推理。
 
-系统让 **Main 模型负责最终生成**，让 **Base 与领域模型 Domain 的分布差异**修正 Main 当前步的部分候选分数。客户端只与 Gateway 通信；Main 每生成一个 token，就向辅助路径取得稀疏差分，在采样前融合，采样后把实际选中的 token 提交回辅助状态。Domain 不独立写一段答案，也不是三个模型投票。
+| 角色 | 模型 | 执行后端 |
+|---|---|---|
+| Main | DeepSeek-V4.1-Flash-1017-dsx-t16 GGUF | DSX |
+| Base | Qwen3.5-9B-Base-grease-v2 Q4_K_M GGUF | llama.cpp |
+| Domain | Qwen3.5-9B-Domain-grease-v2 Q4_K_M GGUF | llama.cpp |
 
-```mermaid
-flowchart LR
-    C[客户端 / Agent] --> G[Gateway API]
-    G --> M[Main 前向与最终选词]
-    M --> R[辅助请求]
-    R --> B[Base 评分]
-    R --> D[Domain 评分]
-    B --> F[跨 Tokenizer 概率转换与稀疏差分]
-    D --> F
-    F --> M
-    M --> K[提交最终 token，推进三侧状态]
-    K --> G
+## 当前基线
+
+2×A100 80GB。当前已实测 256000 总上下文容量，以及 Codex、Claude Code、OpenCode 的
+读取文件、修改代码、运行测试工具闭环。Gateway 提供 Chat Completions、Responses、Messages，
+支持 JSON/SSE、断连取消和主动取消；物理清理单独确认。
+
+启用运行归档后的固定中文短窗实测吞吐为 7.14 tokens/s，此前记录为 13.73 tokens/s。长窗容量、客户端耗时和取消延迟见[验证基线](docs/implementation-summary.md)。
+当前只验收文本、贪心生成和客户端执行的 function tools；不包含服务端 Agent 编排。
+
+## 启动
+
+在项目根目录使用 bash。以下命令对应原部署机器，其他机器需要先按[运行环境](docs/vllm-environment.md)准备模型、二进制和隔离运行时：
+
+```bash
+source configs/baseline.env.sh
+bash scripts/start.sh --dry-run
+bash scripts/start.sh --check
+bash scripts/start.sh > var/run/baseline-start.log 2>&1 &
+stack_launcher=$!
+wait "$stack_launcher"
+"$PYTHON_BIN" -m mm_infer.maintenance.dsx_affinity \
+  --parent "$(cat var/run/baseline/main.pid)" \
+  --binary var/build/dsx-agent/target/release/main-forward-worker --output var/run/baseline-affinity.json
+bash scripts/status.sh
 ```
 
-对可融合候选 `t`，核心关系可以简化为：
+首次推理前必须应用上述 CPU 绑核修正；它仅作用于当前 manifest 的 Main 进程所拥有的 DSX 专家线程。
+运行环境和跨机器部署要求见[环境说明](docs/vllm-environment.md)。
 
-```text
-最终分数(t) = Main 分数(t) + 融合权重 × [Domain 对 t 的分数 - Base 对 t 的分数]
+服务地址：`http://127.0.0.1:18130`，模型名：`dsx-fusion`。
+
+```bash
+curl -sS http://127.0.0.1:18130/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"dsx-fusion","messages":[{"role":"user","content":"说明润滑脂的作用。"}],"temperature":0,"max_tokens":64}'
+bash scripts/stop.sh
 ```
 
-实际实现还涉及概率质量校正、跨 Tokenizer 转换、候选支持集、采样约束和状态提交。**没有被稀疏差分覆盖的 Main token 保持原分数**，不是把 Main 的其余 logits 设为零。差分可以为空；执行了融合步骤也不等于每步都改变了选词。
+## 文档与开发入口
 
-## 阅读路线
+源码入口：[`src/mm_infer/`](src/mm_infer/) 是服务与融合实现，
+[`configs/`](configs/) 保存部署配置与运行时锁，
+[`patches/`](patches/) 保存定制引擎补丁，
+[`scripts/`](scripts/) 是启停和构建入口，
+[`tests/`](tests/) 包含回归与真实服务验证。
+历史与原理可从[全貌总览](docs/00-overview.md)进入。
 
-| 想了解的问题 | 文档 |
-| --- | --- |
-| 从同 Tokenizer 原型到 DSX API，经历了哪些阶段和弯路？ | [演进时间轴](docs/01-history.md) |
-| 每个 token 如何评分、转换、融合和提交？为什么异步会出错？ | [机制与架构](docs/02-how-it-works.md) |
-| 现在哪套配置能用？API 如何接入？速度和显存数字如何解读？ | [当前基线与边界](docs/03-current-system.md) |
+- [架构与代码导航](docs/project-technical-document.md)
+- [基线指标和验收边界](docs/implementation-summary.md)
+- [OpenCode 接入、测试问题与请求日志](docs/opencode-usage.md)
+- [API 参考](docs/openai-api-reference.md)
+- [运行环境](docs/vllm-environment.md)与[配置说明](configs/README.md)
+- [Tokenizer 运行资产](tokenizer_assets/README.md)
+- [验证命令](tests/validation/README.md)、[脚本说明](scripts/README.md)、[开发约束](AGENTS.md)
+- [开发范围与验收安排](docs/agent-api-context-development-plan.md)
 
-## 先区分三个时代
-
-| 阶段 | Main / 辅助模型 | 核心变化 | 不宜混用的结论 |
-| --- | --- | --- | --- |
-| Phase 1 与早期提速 | Qwen3 30B / 两个 Qwen3 8B，同一 token 空间 | sparse diff、TFS/质量校正、定制 vLLM、RCG、异步与 GPU PSF | `26.9343 tok/s` 是这一阶段特定 64-token 测试条件下的完整链路结果 |
-| Phase 3 跨 Tokenizer 与量化 | Main 与辅助模型 token 空间不同；后续有量化 Qwen3.5/Qwen3 组合 | 字节级转换、候选树、状态提交、引擎适配和权重量化 | `15.83 GiB` 是一次量化组合的**模型加载显存合计**，不是当前 DSX 服务峰值 |
-| 当前 DSX Agent API 基线 | DSX DeepSeek Main / llama.cpp Qwen3.5 Base、Domain | DSX 与 llama.cpp worker、跨 Tokenizer 融合、长上下文、工具调用与取消 | 当前中文短窗归档测试 `7.14 tokens/s`，与早期性能测试不是同配置对比 |
-
-这些阶段是技术演进顺序，不是一条配置逐项打开开关所得的可比实验。模型、硬件、引擎、上下文和计时口径均发生过变化。
-
-## 当前系统能做什么
-
-当前分支的 Gateway 对外提供 OpenAI-compatible 的 Chat Completions、Responses、Messages 接口，支持 JSON/SSE；已验证 Codex、Claude Code、OpenCode 执行读文件、改代码、运行测试的工具闭环。当前验收范围是文本、贪心生成以及**由客户端执行的 function tools**，不是服务端自行执行 Bash。断连和主动取消有清理确认机制。
-
-公开入口默认监听 `127.0.0.1:18130`，模型别名 `dsx-fusion`。这代表本机可访问；让其他主机访问还需要部署者配置监听地址或反向代理、网络规则及鉴权。仅有 API 路由并不意味着已暴露到互联网。
-
-当前基线使用两张 A100 80GB，实测总上下文容量 256000 Main tokens。权重、运行时、worker 二进制和模型文件不随本仓库提供；克隆本文档仓库不能直接启动服务。具体前置条件和当前限制见[当前基线与边界](docs/03-current-system.md)。
-
-## 证据与更新原则
-
-本文档依据本地 `jmuse-fusion`、`phase3-quantized-release`、`jmuse-fusion-quantization` 和当前 DSX 分支中的 README、技术报告、提速复盘、量化评测及 API 文档整理。以源项目的具体配置、日志和测试报告为最终证据；本文档不把未经证实的阶段日期、早期实验结果或模型质量提升写成当前生产承诺。
+当前配置是 `configs/local.yaml` + `configs/baseline.env.sh`。`tests/fixtures/` 中的配置只用于
+回归测试。模型、动态库、运行环境和基线原始证据保留在本机，未纳入 Git。

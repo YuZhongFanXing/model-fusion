@@ -1,0 +1,134 @@
+From: mm-infer-poc
+Subject: [PATCH 8/22] vllm: publish canonical commits after scheduler update
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Move Main token commit publication out of GPUModelRunner sampling and into
+EngineCore after Scheduler.update_from_output. EngineCoreOutput.new_token_ids
+is the first representation that has passed EOS, stop and max-token trimming,
+so only this hook may author the canonical Domain commit ledger.
+
+When async scheduling is enabled, drain a queued Domain batch before scheduling
+its lookahead successor. Otherwise the successor can block in pre-sampling
+fusion waiting for a canonical commit that EngineCore only publishes after that
+same future returns.
+
+diff --git a/vllm/v1/engine/core.py b/vllm/v1/engine/core.py
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -443,10 +443,14 @@ class EngineCore:
+             scheduler_output, model_output
+         )
+         from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_publish_phase1_canonical_commits,
+             maybe_finish_phase1_request_sessions,
+         )
+ 
+         for outputs in engine_core_outputs.values():
++            maybe_publish_phase1_canonical_commits(
++                scheduler_output=scheduler_output, engine_core_outputs=outputs
++            )
+             maybe_finish_phase1_request_sessions(engine_core_outputs=outputs)
+ 
+         return engine_core_outputs, scheduler_output.total_num_scheduled_tokens > 0
+@@ -479,9 +483,18 @@ class EngineCore:
+         # Note that this is not blocking.
+         assert len(batch_queue) < self.batch_queue_size
+ 
++        from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_require_phase1_batch_queue_drain,
++        )
++
++        drain_phase1_batch_queue = bool(
++            batch_queue
++        ) and maybe_require_phase1_batch_queue_drain(
++            scheduler_output=batch_queue[-1][1]
++        )
+         model_executed = False
+         deferred_scheduler_output = None
+-        if self.scheduler.has_requests():
++        if self.scheduler.has_requests() and not drain_phase1_batch_queue:
+             scheduler_output = self.scheduler.schedule()
+             from vllm.v1.engine.mm_infer_phase1_hook import (
+                 maybe_register_phase1_step_dispatch,
+@@ -563,10 +576,14 @@ class EngineCore:
+             scheduler_output, model_output
+         )
+         from vllm.v1.engine.mm_infer_phase1_hook import (
++            maybe_publish_phase1_canonical_commits,
+             maybe_finish_phase1_request_sessions,
+         )
+ 
+         for outputs in engine_core_outputs.values():
++            maybe_publish_phase1_canonical_commits(
++                scheduler_output=scheduler_output, engine_core_outputs=outputs
++            )
+             maybe_finish_phase1_request_sessions(engine_core_outputs=outputs)
+ 
+         # NOTE(nick): We can either handle the deferred tasks here or save
+diff --git a/vllm/v1/engine/mm_infer_phase1_hook.py b/vllm/v1/engine/mm_infer_phase1_hook.py
+--- a/vllm/v1/engine/mm_infer_phase1_hook.py
++++ b/vllm/v1/engine/mm_infer_phase1_hook.py
+@@ -82,6 +82,43 @@ def maybe_abort_phase1_request_sessions(
+     )
+ 
+ 
++def maybe_require_phase1_batch_queue_drain(*, scheduler_output: object) -> bool:
++    """Drain Domain output before scheduling a dependent lookahead batch."""
++
++    if os.getenv("MM_INFER_PHASE1_COMMIT_HOOK") != "1":
++        return False
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.dispatch_hook import (
++        requires_scheduler_final_commit_drain,
++    )
++
++    return requires_scheduler_final_commit_drain(
++        scheduler_output=scheduler_output
++    )
++
++
++def maybe_publish_phase1_canonical_commits(
++    *,
++    scheduler_output: object,
++    engine_core_outputs: object,
++) -> None:
++    """Publish scheduler-final token lists to the Domain commit ledger."""
++
++    if os.getenv("MM_INFER_PHASE1_COMMIT_HOOK") != "1":
++        return
++
++    _ensure_phase1_project_on_path()
++
++    from mm_infer.vllm_bridge.commit_hook import publish_final_from_vllm
++
++    publish_final_from_vllm(
++        scheduler_output=scheduler_output,
++        engine_core_outputs=engine_core_outputs,
++    )
++
++
+ def maybe_finish_phase1_request_sessions(*, engine_core_outputs: object) -> None:
+     """Default-disabled bridge for mm-infer phase-1 request finish."""
+ 
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -4206,16 +4206,6 @@ class GPUModelRunner(
+             maybe_bind_phase1_batch_rows(input_batch=self.input_batch)
+             sampler_output = self._sample(logits, spec_decode_metadata)
+ 
+-        from vllm.v1.worker.mm_infer_phase1_hook import (
+-            maybe_publish_phase1_token_commit,
+-        )
+-
+-        maybe_publish_phase1_token_commit(
+-            scheduler_output=scheduler_output,
+-            input_batch=self.input_batch,
+-            sampled_token_ids=sampler_output.sampled_token_ids,
+-        )
+-
+         self._update_states_after_model_execute(
+             sampler_output.sampled_token_ids, scheduler_output
+         )

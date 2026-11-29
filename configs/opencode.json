@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "fusion/dsx-fusion",
+  "provider": {
+    "fusion": {
+      "name": "Fusion",
+      "env": [
+        "MM_INFER_API_KEY"
+      ],
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:18130/v1",
+        "apiKey": "{env:MM_INFER_API_KEY}"
+      },
+      "models": {
+        "dsx-fusion": {
+          "name": "DSX Fusion",
+          "limit": {
+            "context": 256000,
+            "output": 4096
+          },
+          "temperature": true,
+          "tool_call": true
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "temperature": 0
+    },
+    "title": {
+      "temperature": 0
+    }
+  }
+}

@@ -1,0 +1,25 @@
+From: mm-infer-poc
+Subject: [PATCH 1/22] vllm: allow overriding registry subprocess Python
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Allow deployments to select the Python command used by the model registry
+subprocess. The default remains sys.executable.
+
+diff --git a/vllm/model_executor/models/registry.py b/vllm/model_executor/models/registry.py
+index 4369d715e..22751953b 100644
+--- a/vllm/model_executor/models/registry.py
++++ b/vllm/model_executor/models/registry.py
+@@ -676,7 +676,12 @@ _VLLM_MODELS = {
+ # can modify  this variable to alter the args if needed. e.g.
+ # when we use par format to pack things together, sys.executable
+ # might not be the target we want to run.
+-_SUBPROCESS_COMMAND = [sys.executable, "-m", "vllm.model_executor.models.registry"]
++_subprocess_python = os.environ.get("VLLM_SUBPROCESS_PYTHON", sys.executable)
++_SUBPROCESS_COMMAND = [
++    *_subprocess_python.split(),
++    "-m",
++    "vllm.model_executor.models.registry",
++]
+ 
+ _PREVIOUSLY_SUPPORTED_MODELS = {
+     "MotifForCausalLM": "0.10.2",

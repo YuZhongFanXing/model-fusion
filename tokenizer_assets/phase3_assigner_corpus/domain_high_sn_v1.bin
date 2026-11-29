@@ -1,0 +1,539 @@
+grease / gas / twinstar 数据集样例
+说明：每个数据集筛选 5 条；正文为截断预览，来源文件保留在 source 字段。
+
+===== grease =====
+[grease-1]
+source: grease/categorized/en/05+202-Article+Text-613-705-15-20230630.md
+title: THE TRIBOLOGICAL PERFORMANCE OF PERFLUOROPOLYETHER - BASED GREASE BIOLUBRICANT: A BIBLIOMETRIC ANALYSIS
+text:
+# THE TRIBOLOGICAL PERFORMANCE OF PERFLUOROPOLYETHER - BASED GREASE BIOLUBRICANT: A BIBLIOMETRIC ANALYSIS
+
+Mei Bao Lee*, Pui Yee Hong, Nur Aisya Affrina binti Mohamed Ariffin and Chiew Tin Lee<sup>a</sup>
+
+Faculty of Mechanical Engineering, Universiti Teknologi Malaysia, 81310 Johor Bahru, Johor, Malaysia.
+
+Article history
+
+Received
+
+$14^{th}$ June 2023
+
+Received in revised form
+
+$30^{th}$ June 2023
+
+Accepted
+
+$30^{th}$ June 2023
+
+Published
+
+$30^{th}$ June 2023
+
+*Corresponding author
+
+mblee2@graduate.utm.my
+
+# ABSTRACT
+
+In response to the growing demand for environmentally friendly grease preparations, this study conducts a bibliometric analysis to examine the research trends surrounding the application of perfluoropolyether (PFPE) based grease biolubricants from 2010 to 2019. The analysis, based on 66 publications extracted from Web of Science (WoS), aims to narrow down the scope of interest in exploring the adoption of PFPE-based grease biolubricants in automotive applications. The analysis reveals that Tribology Letters emerged as the most productive journal, publishing $44.1\%$ of the total publications on this topic. Italy was the initial contributor to this research, but no f...
+
+[grease-2]
+source: grease/categorized/en/1-s2.0-S2352186423003620-main.md
+title: A review of recent advances in the synthesis of environmentally friendly, sustainable, and nontoxic bio-lubricants: Recommendations for the future implementations
+text:
+# A review of recent advances in the synthesis of environmentally friendly, sustainable, and nontoxic bio-lubricants: Recommendations for the future implementations
+
+Muhammad Ali Ijaz Malik a, M.A. Kalam a, M.A. Mujtaba b, Fares Almomani c,*
+
+$^{a}$ School of Civil and Environmental Engineering, FEIT, University of Technology Sydney, NSW 2007, Australia 
+$^{b}$ Department of Mechanical Engineering, University of Engineering and Technology (New Campus), Lahore 54890, Pakistan 
+$^{c}$ Department of Chemical Engineering, Qatar University, P.O. Box 2713, Doha, Qatar
+
+# ARTICLE INFO
+
+Article history:
+
+Received 25 June 2023
+
+Received in revised form 19 August 2023
+
+Accepted 13 September 2023
+
+Available online 20 September 2023
+
+Keywords:
+
+Energy saving
+
+Bio lubricants
+
+Tribology
+
+Lubricant additives
+
+Nano-particles
+
+Environmental sustainability
+
+Eco-protection
+
+# ABSTRACT
+
+Conventional petroleum-based lubricant resources are depleting rapidly, and their utilization severely threatens the environment. Environmental sustainability emphasizes the need for an alternative to petroleum resources. The lubricants play a significant role in machinery's adequate energy-saving performance. Therefor...
+
+[grease-3]
+source: grease/categorized/en/10-941.md
+title: The Innovative Research Methodology of Tribological and Rheological Properties of Lubricating Grease
+text:
+# The Innovative Research Methodology of Tribological and Rheological Properties of Lubricating Grease
+
+R. Kozdracha,*
+
+$^{a}$ Research Network - LUKASIEWICZ - Institute for Sustainable Technologies, Radom, Poland.
+
+# Keywords:
+
+Lubricating grease
+
+Tribological properties
+
+Friction factor
+
+Limiting load of wear
+
+Rheological properties
+
+Mean Square Displacement
+
+Storage modulus $G^{\prime}$
+
+Loss modulus $G''$
+
+* Corresponding author:
+
+Author: Rafal Kozdrach
+
+E-mail:
+
+rafal.kozdrach@itee.lukasiewicz.gov.pl
+
+Received: 10 August 2020
+
+Revised: 9 September 2020
+
+Accepted: 22 November 2020
+
+# ABSTRACT
+
+The article presents the methodology of tribological and rheological research of typical lubricating composition.
+
+The analysis of friction factor, friction work, frictional force, frictional power values during the test for the tested lubricating composition indicates a significant change in this parameters for lubricants. A change of the value of evaluated tribological parameters leads to a change in the structure of the composition carried out tests and a change in the effectiveness of the tribological protection of the tribosystem. The content of the thickener, base of oil and additiv...
+
+[grease-4]
+source: grease/categorized/en/10.1243_1350650001543214.md
+title: Proceedings of the Institution of Mechanical Engineers, Part J: Journal of Engineering Tribology
+text:
+# Proceedings of the Institution of Mechanical Engineers, Part J: Journal of Engineering Tribology
+
+http://pij.sagepub.com/
+
+# Effects of a thickener structure on grease elastohydrodynamic lubrication films
+
+M Kaneta, T Ogata, Y Takubo and M Naka
+
+Proceedings of the Institution of Mechanical Engineers, Part J: Journal of Engineering Tribology 2000 214: 327
+
+DOI: 10.1243/1350650001543214
+
+The online version of this article can be found at:
+
+http://pij.sagepub.com/content/214/4/327
+
+Published by:
+
+http://www.sagepublications.com
+
+On behalf of:
+
+Institution of MECHANICAL ENGINEERS
+
+Institution of Mechanical Engineers
+
+Additional services and information for Proceedings of the Institution of Mechanical Engineers, Part J: Journal of Engineering Tribology can be found at:
+
+Email Alerts: http://pij.sagepub.com/cgi/alerts
+
+Subscriptions: http://pij.sagepub.com/subscriptions
+
+Reprints: http://www.sagepub.com/journalsReprints.nav
+
+Permissions: http://www.sagepub.com/journalsPermissions.nav
+
+Citations: http://pij.sagepub.com/content/214/4/327.refs.html
+
+>> Version of Record - Apr 1, 2000
+
+What is This?
+
+# Effects of a thickener structure on grease elastohydrodynamic lubrication films
+
+M Kanet...
+
+[grease-5]
+source: grease/categorized/en/128_SRV-V-GCC-2019.md
+title: ABSTRACT
+text:
+# ABSTRACT
+
+The diversity of lubricating grease species, each with their own complexity and philosophy, raises the demand for the diversification of existing screening methods even in model testing. This article presents an overview of existing standard methods as well as application-oriented testing procedures, which can be used for evaluating friction, wear, and extreme pressure properties of lubricating greases in a model tribometer. For lubricant developers, the SRV® technology platform offers not only testing according to the established test methods and relevant standards, but also the possibility of testing new products in application-oriented load situations. The testing according to standards can be used as a screening test for the grease chemistry and the flow properties of the grease sample. However, it reflects the potential real-life operating conditions of a product in only a very limited way. This poster will present test scenarios for such application-oriented friction and wear tests through a few selected examples: (1) effect of wear particles on the lubricity of a lubricating grease; (2) high temperature fretting behavior of industrial greases; and (3) simplified...
+
+
+===== gas =====
+[gas-1]
+source: gas/categorized/en/1-s2.0-S0142941825002533-main.md
+title: Investigation of dissolution and sealing performance of a soluble rubber cylinder with honeycomb structure
+text:
+# Investigation of dissolution and sealing performance of a soluble rubber cylinder with honeycomb structure
+
+Yafei Zhang a,b, Jingwei Liang c,d, Bo Zhang e, Yihua Dou a,b,\* D, Wenjia Cheng e
+
+$^{a}$ School of Mechanical Engineering, Xi'an Shiyou University, Xi'an, Shaanxi, China 
+$^{b}$ Xi'an Key Laboratory of Wellbore Integrity Evaluation, Xi'an Shiyou University, Xi'an, Shaanxi, China 
+$^{c}$ College of Petroleum Engineering, Xi'an Shiyou University, Xi'an, Shaanxi, China 
+$^{\mathrm{d}}$ Shaanxi Key Laboratory of Advanced Stimulation Technology for Oil & Gas Reservoirs, Xi'an, Shaanxi, China 
+e China Oilfield Services Ltd Tianjin Branch, Tianjin, China
+
+# ARTICLEINFO
+
+Keywords:
+
+Bridge plugs
+
+Honeycomb skeleton
+
+Soluble rubber cylinder
+
+Dissolution rate
+
+Sealing performance
+
+# ABSTRACT
+
+For the development of unconventional reservoirs, the pump-down plug & perforation combined process is one of the techniques for horizontal well staged fracturing. Although a soluble frac plug solves the problem of drilling or milling of the plug after fracturing, issues remain with the slow dissolution rate of the rubber cylinder and the formation of dissolved residue that may clog the wellbor...
+
+[gas-2]
+source: gas/categorized/en/1-s2.0-S0920410503000342-main.md
+title: On the physical and chemical stability of shales
+text:
+# On the physical and chemical stability of shales
+
+Eric van Oort
+
+Shell E&P Company, New Orleans, LA, USA
+
+# Abstract
+
+The stability of clay-rich shales is profoundly affected by their complex physical and chemical interactions with drilling fluids. In this paper, an attempt is made to clarify the intricate links between transport processes (e.g. hydraulic flow, osmosis, diffusion of ions and pressure), physical change (e.g. loss of hydraulic overbalance due to mud pressure penetration) and chemical change (e.g. ion exchange, alteration of shale water content, changes in swelling pressure) that govern shale stability. It is shown that shale-fluid interactions can be manipulated to enhance cuttings and wellbore stabilization as well as improving hole-making ability in shale formations. The mode of shale-stabilizing action of a wide variety of water-based fluid additives is discussed and the merits of various mud systems are ranked. It is shown that shale stabilization normally achieved using oil-based/synthetic-based muds is now becoming achievable with economical and environmentally friendly water-based drilling fluids.
+
+© 2003 Elsevier Science B.V. All rights reserved.
+
+Keywords:...
+
+[gas-3]
+source: gas/categorized/en/1-s2.0-S092041052030142X-main.md
+title: Tracer eluting proppants for hydraulic fracture characterization
+text:
+# Tracer eluting proppants for hydraulic fracture characterization
+
+Bochao Zhao, Krishna Panthi, Kishore K. Mohanty
+
+Hildebrand Department of Petroleum & Geosystems Engineering, The University of Texas at Austin, USA
+
+# ARTICLEINFO
+
+Keywords:
+
+Tracer
+
+Proppant
+
+Fracture characterization
+
+Polymer coating
+
+Hydraulic fracturing
+
+# ABSTRACT
+
+Existing fracture characterization methods (e.g., microseismic) detect fractures created during hydraulic fracturing, but cannot determine whether the fractures are propped or not. The goal of this work is to develop a tracer-eluting proppant technique that can indicate the extent of propped fractures. A polymer coating is developed for common proppants which can release a tracer after being placed in a fracture. A small slug of coated proppants can be injected at the end or middle of the regular proppant injection during hydraulic fracturing. The released tracer can be collected during flow back and be used to better understand proppant location in fracture systems. Laboratory-scale batch tracer release experiments show that the tracer release can be triggered by an increase in temperature, salinity or pH. A proof of concept experiment was conduct...
+
+[gas-4]
+source: gas/categorized/en/1-s2.0-S1876380423604586-main.md
+title: Performance evaluation of microemulsion acid for integrated acid fracturing in Middle Eastern carbonate reservoirs
+text:
+# Performance evaluation of microemulsion acid for integrated acid fracturing in Middle Eastern carbonate reservoirs
+
+WANG Yunjin $^{1,2}$ , ZHOU Fujian $^{1,2,*}$ , SU Hang $^{3}$ , LI Yuan $^{4}$ , YU Fuwei $^{4}$ , DONG Rencheng $^{5}$ , WANG Qing $^{1,2}$ , LI Junjian $^{1,2}$
+
+1. State Key Laboratory of Petroleum Resources and Prospecting, China University of Petroleum, Beijing 102249, China; 
+2. MOE Key Laboratory of Petroleum Engineering, China University of Petroleum, Beijing 102249, China; 
+3. China National Oil and Gas Exploration and Development Corporation, Beijing 100034, China; 
+4. PetroChina Research Institute of Petroleum Exploration & Development, Beijing 100083, China; 
+5. University of Texas at Austin, Austin TX78712, USA
+
+Abstract: Considering the characteristics of carbonate reservoirs in the Middle East, a low-viscosity microemulsion acid that can be prepared on site and has an appropriate retardation ability was developed. It was compared with four conventional acid systems (hydrochloric acid, gelled acid, emulsified acid and surfactant acid) through experiments of rotating disk, multistage acid fracturing and core flooding with CT scanning. The micro-etching...
+
+[gas-5]
+source: gas/categorized/en/1-s2.0-S1876380424604994-main.md
+title: Efficient placement technology of proppants based on structural stabilizers
+text:
+# Efficient placement technology of proppants based on structural stabilizers
+
+GUO Jianchun $^{1}$ , REN Shan $^{2}$ , ZHANG Shaobin $^{2}$ , DIAO Su $^{2,*}$ , LU Yang $^{2}$ , ZHANG Tao $^{1}$
+
+1. State Key Laboratory of Oil and Gas Reservoir Geology and Exploitation, Southwest Petroleum University, Chengdu 610500, China; 
+2. Chengdu LEPS Technology Co., Ltd., Chengdu 610000, China
+
+Abstract: Fiber is highly escapable in conventional slickwater, making it difficult to form fiber-proppant agglomerate with proppant and exhibit limited effectiveness. To solve these problems, a novel structure stabilizer (SS) is developed. Through microscopic structural observations and performance evaluations in indoor experiments, the mechanism of proppant placement under the action of the SS and the effects of the SS on proppant placement dimensions and fracture conductivity were elucidated. The SS facilitates the formation of robust fiber-proppant agglomerates by polymer, fiber, and quartz sand. Compared to bare proppants, these agglomerates exhibit reduced density, increased volume, and enlarged contact area with the fluid during settlement, leading to heightened buoyancy and drag forces, ultima...
+
+
+===== twinstar =====
+[twinstar-1]
+source: twinstar/output/False_004c01d5b55370b598c05220ca40.json
+title: CXP2-AOC没有带吸塑盒
+text:
+# CXP2-AOC没有带吸塑盒
+bingdong.zhang From twinstartech At 2019-12-18 11:30 Wrote:
+阮工，
+
+客户反馈： 又有一条CXP2-AOC没有带吸塑盒， 请确认。
+
+对于这个客诉， 客户要求写8D报告。
+
+Best regards
+
+Allen Zhang
+
+Twinstar Technologies Co.,Ltd.
+
+No 639 Guangzhong road,
+
+Minhang dist, Shanghai, 201108, China
+
+ext 8067
+
+Cell /18121355103
+
+[twinstar-2]
+source: twinstar/output/False_02194B896359F975+2022121414311775147610.json
+title: 客诉：MOLEX USA IL 客户3664其中2个LC出现了Frozen LC Connectors，客户要求退货！
+text:
+# 客诉：MOLEX USA IL 客户3664其中2个LC出现了Frozen LC Connectors，客户要求退货！
+jing.lei From twinstartech At 2022-12-14 14:31 Wrote:
++++徐斌，
+今天先反馈客户一版说法哦
+
+本客诉对应之物料：
+FA 40CH FAU to 16CHMPOx2&LCx4&FCx4,PM 1065543664 03-014-0375 TXA-31-WW-55.06
+
+@阮工，岳工，何金燕，
+一早收到如下客诉（其中2个LC连接器冻结，DOESN'T PISTON，要求退货，请看原文获取更多细节）。
+请确认以下事项：
+1）对此不良，是否有异议？若OK，我将速速发客户RMA，办理退货!
+2）对此不良，速速预警当前在制品，并反馈我们怎么看这个问题？我们的thoughts?
+3）对此不良，速速追溯发生之根本原因、解决措施、即8D报告请在本周内准备好，下周一早能及时沟通化解！
+以上1,2请于今天给到答复意见。
+ITEM 3请于下周一之前准备好8D报告，以便下周二可以沟通！
+TKS
+Maria
+Subject: Frozen LC Connectors
+Maria & Ronggang,
+
+We were doing inspection on 1065543664, and one assembly showed 2 LC’s with frozen connectors
+S/N 22480025 LC #6 AND #8 FROZEN CONNECTOR DOESN'T PISTON. REJECT TC 12/12/22
+
+After a closer look, it appears there is far too much epoxy in these 2 connectors. Please review and let us know your thoughts.
+
+Thank You,
+
+CONFIDENTIALITY NOTICE: This message (including any attachments) may contain Molex confidential information, protected by law. If this message is confidential, forwarding it to individuals, other than those with a need to know, without the permission of the sender, is prohibited.
+
+This message is also intended for a specific individual. If you are...
+
+[twinstar-3]
+source: twinstar/output/False_0546B1E86650652C+2024080615002481465340.json
+title: 关于8/127超声波清洗工艺不良品信息反馈
+text:
+# 关于8/127超声波清洗工艺不良品信息反馈
+xiaoyu.shi From twinstartech At 2024-08-06 15:00 Wrote:
+赵经理：
+ 关于供应商中策近期提供的超声波清洗工艺镀膜产品，经检验，总计有436PCS不良是由供方造成，具体如下：
+ 主要不良：破边/划痕399，占比91.51%；请转告供方该信息，同步要求提供8D报告。
+ 该批次不良无法返修，造成经济损失，还需跟供方沟通。
+
+Best regards
+Melody Shi 石晓钰
+质量工程师
+TWINSTAR TECHNOLOGIES CO.,LTD
+上海市闵行区光中路639号C栋
+NO 639 GuangZhongRoad,MinHangDistrict,ShangHai,China
+Cell:13482780186
+Email：
+
+[twinstar-4]
+source: twinstar/output/False_0733eb53813e645012e2d594e4e6c517.json
+title: Customer return due to damaged jumper cable 5189-1316 Rev D
+text:
+# Customer return due to damaged jumper cable 5189-1316 Rev D
+cheryl-sh.leong From foit-foxconn At 2018-01-31 10:20 Wrote:
+Hi Allen,
+
+Please help to share the analysis report by today.
+
+Meanwhile, we have validated in Singapore as well that the RX length is
+indeed non- compliance. Customer is certainly going to have a concern on
+this, especially those modules that may also be built with non-compliance
+cable length.
+
+I am checking with the production on the jumper inventory. We may want to
+ship back the raw inventory to Twinstar for rescreen on the length
+compliance.
+
+Meanwhile, we will also need your help to ship a jig over to Shunsin to
+help screen through some of the jumper inventory in the line currently,
+pending for module assembly to prevent line down situation. Do you have the
+jig to spare and also instructions on how to use the jig to validate the TX
+and RX length? We will need to work with CM on the length verification.
+
+Please revert urgently.
+
+Best regards
+
+Cheryl
+
+From: [mailto:
+]
+Sent: Wednesday, 31 January, 2018 8:46 AM
+To: 'Cheryl Leong'
+*Cc:* 'Wei Tang'; 'Han Seah Goh'; 'rongjun.ruan';
+; 
+Subject: 答复: 答复: Customer return due to damaged jumper cable 5189-1316
+Rev D
+
+H...
+
+[twinstar-5]
+source: twinstar/output/False_07DB65E90185F56B+2024012516553362806636.json
+title: Twinstar Cable CoC Inconsistencies - Feedback fr SYT
+text:
+# Twinstar Cable CoC Inconsistencies - Feedback fr SYT
+Vivien Tan At 2024-01-15 10:57 Wrote:
+Hi Allen,
+
+I realised that SYT’s cable test tracker has inconsistent lot# stated for the different batch of PO#. SYT investigated and reverted that Twinstar’s CoC are inconsistent - some has “Manufacturing Lot#” and some doesn’t have as shown below:
+Actions Required:
+1) Please standardize all CoC to be the same immediately. Please provide implementation date and D/C
+2) Can Twinstar also include Manuf lot# onto the tray label?
+
+Best regards
+.
+
+Best regards
+
+Vivien Tan (陈惠敏)
+Materials Engineering
+Optical Systems Division
+Broadcom
+office: 65.6215.4514
+1 Yishun Avenue 7 | Singapore 768923
+vivien-hm.tan@broadcom.com |
+
+# Twinstar Cable CoC Inconsistencies - Feedback fr SYT
+阮荣君 At 2024-01-15 13:13 Wrote:
+刘红：
+
+客户的要求如下：
+
+对于第一个，你可以决定。
+对于第二个，要跟生产确认。如果在tray上加了MFG lot，那么OQC CoC上应该包含本次出货的所有MFG LOT。特别是进入量产后。
+
+Best regards
+
+From: 
+Date: 2024-01-15 11:54
+To: 阮荣君
+Subject: Re: Fw: Twinstar Cable CoC Inconsistencies - Feedback fr SYT
+阮工，
+
+之前有确认过先对TXA-31-WW-56.07图纸对应的3款产品导入按给客户的模板打COC，其它还按原格式打。
+请确认是否此客户的所有产品均要导入TXA-31-WW-56.07一样的格式打COC。
+
+Best regards
+
+From: 阮荣君
+Date: 2024-01-15 11:31
+To: 刘红
+Subject: Fw: Twinst...
+
+�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�远程或自动量罐之所以比人工快速开盖读数更接近源头控制，核心在于它**消除了“人”的因素**，从而彻底杜绝了人为�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�```json
+{
+  "valid": false,
+  "explanation": "The schema does not declare a top-level required property constraint (such as�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�The versatility of filters designed in this era cannot be overstressed. From the simple first-order sections to sophisticated multiple-order designs, engineers of the past demonstrated remarkable creativity�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�在天然气处理工艺中，**分离（Separation）**和**分馏（Fractionation/Distillation）**虽然都涉及利用物质物理性质不同将其�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�North of the US 9th Infantry and the battles in the Naktong Bulge and around Yongsan, the US 23d Infantry Regiment�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�The epitaph, developed by Rudyard Kipling, that appears on the graves of unidentified soldiers for which no details are known is "A soldier of unknown�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对�页岩气开发中的压裂水资源问题，可以理解为一种"**技术必要性 vs. 环境不确定性**"的权衡，而非非黑与非白的绝对

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "base_files": {
+    "nvidia/src/gpumodel.rs": "8bc0eb84ca122f2aed68d527a4c13702b5a5776fd5f5c74db2d527845353b927",
+    "nvidia/src/bin/main-forward-worker.rs": "6c7c7c2a2e0cfffa8049bf4e50dfed5c167df8cc51aca39327e2eb7963ee6b79",
+    "nvidia/src/gpumodel/prefill.rs": "4187166b85471e6401d96362d2898d724b862149cf2a49c62a7db04770ecc332"
+  },
+  "patches": [
+    {
+      "file": "0001-cooperative-prefill-cancellation.patch",
+      "sha256": "67853b794a824e90031c5eacb58aa1f36c17b084bbe370ff57c0d2d0b07dbaf4"
+    },
+    {
+      "file": "0002-resident-binary-logits.patch",
+      "sha256": "fbd8ba05fba63b6f74fa8d7f50ef9695e92b7365d9bcbb7c14ecde003ac2c03c"
+    }
+  ]
+}

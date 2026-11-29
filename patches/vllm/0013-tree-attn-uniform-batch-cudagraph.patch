@@ -1,0 +1,60 @@
+From: mm-infer maintainers <devnull@example.com>
+Subject: [PATCH 13/22] tree attention: enable uniform-batch CUDA graphs
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Phase 3 uses a fixed speculative tree, so every tree verification row in a
+captured batch has the same query shape and a static tree bias.  The underlying
+unified Triton attention kernel is graph-capturable, but TreeAttention omitted
+its metadata-builder capability declaration and therefore forced vLLM to
+piecewise/eager mode.  Its cached prefill/decode views also recomputed scalar
+limits with GPU tensor .item(), which is forbidden while a stream is capturing.
+Reuse the Python scalar bounds already stored in the parent metadata and
+advertise UNIFORM_BATCH support, leaving non-uniform batches on the fallback.
+
+diff --git a/vllm/v1/attention/backends/tree_attn.py b/vllm/v1/attention/backends/tree_attn.py
+index 50c60a1..2ac31b4 100644
+--- a/vllm/v1/attention/backends/tree_attn.py
++++ b/vllm/v1/attention/backends/tree_attn.py
+@@ -13,6 +13,7 @@ from vllm.config.cache import CacheDType
+ from vllm.config.cache import CacheDType
+ from vllm.logger import init_logger
+ from vllm.v1.attention.backend import (
++    AttentionCGSupport,
+     AttentionBackend,
+     AttentionImpl,
+     AttentionMetadataBuilder,
+@@ -112,9 +113,9 @@ class TreeAttentionMetadata:
+         # Construct & cache prefill-phase attention metadata structure
+         self._cached_prefill_metadata = TreeAttentionMetadata(
+             num_actual_tokens=self.num_prefill_tokens,
+-            max_query_len=int(q_seqlens.max().item()),
++            max_query_len=self.max_query_len,
+             query_start_loc=q_start_loc - q_start_loc[0],
+-            max_seq_len=int(kv_seqlens.max().item()),
++            max_seq_len=self.max_seq_len,
+             seq_lens=kv_seqlens,
+             block_table=self.block_table[self.num_decodes :],
+             slot_mapping=self.slot_mapping[self.num_decode_tokens :],
+@@ -137,9 +138,9 @@ class TreeAttentionMetadata:
+         # Construct & cache decode-phase attention metadata structure
+         self._cached_decode_metadata = TreeAttentionMetadata(
+             num_actual_tokens=self.num_decode_tokens,
+-            max_query_len=int(q_seqlens.max().item()),
++            max_query_len=self.max_query_len,
+             query_start_loc=q_start_loc,
+-            max_seq_len=int(kv_seqlens.max().item()),
++            max_seq_len=self.max_seq_len,
+             seq_lens=kv_seqlens,
+             block_table=self.block_table[: self.num_decodes],
+             slot_mapping=self.slot_mapping[: self.num_decode_tokens],
+@@ -150,6 +151,10 @@ class TreeAttentionMetadata:
+ 
+ 
+ class TreeAttentionMetadataBuilder(AttentionMetadataBuilder[TreeAttentionMetadata]):
++    _cudagraph_support: ClassVar[AttentionCGSupport] = (
++        AttentionCGSupport.UNIFORM_BATCH
++    )
++
+     def __init__(
+         self,
+         kv_cache_spec: AttentionSpec,

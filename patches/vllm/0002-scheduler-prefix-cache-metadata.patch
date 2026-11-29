@@ -1,0 +1,55 @@
+From: mm-infer-poc
+Subject: [PATCH 2/22] vllm: expose scheduler prefix-cache metadata
+Base-Commit: 92879e12ba130e12bcc2728939eba86b2644122f
+
+Carry local and external prefix-cache token counts in NewRequestData so the
+mm-infer dispatch bridge can compare Main and Domain cache observations.
+
+diff --git a/vllm/v1/core/sched/output.py b/vllm/v1/core/sched/output.py
+index bdb97deca..111ba5776 100644
+--- a/vllm/v1/core/sched/output.py
++++ b/vllm/v1/core/sched/output.py
+@@ -38,6 +38,8 @@ class NewRequestData:
+     num_computed_tokens: int
+     lora_request: LoRARequest | None
+     prompt_embeds: "torch.Tensor | None" = None
++    num_local_cached_tokens: int = 0
++    num_external_cached_tokens: int = 0
+ 
+     # Only used for v2 model runner.
+     prefill_token_ids: list[int] | None = None
+@@ -59,6 +61,16 @@ class NewRequestData:
+             num_computed_tokens=request.num_computed_tokens,
+             lora_request=request.lora_request,
+             prompt_embeds=request.prompt_embeds,
++            num_local_cached_tokens=(
++                request.prefill_stats.num_local_cached_tokens
++                if request.prefill_stats is not None
++                else 0
++            ),
++            num_external_cached_tokens=(
++                request.prefill_stats.num_external_cached_tokens
++                if request.prefill_stats is not None
++                else 0
++            ),
+             prefill_token_ids=prefill_token_ids,
+         )
+ 
+@@ -75,6 +87,8 @@ class NewRequestData:
+             f"sampling_params={self.sampling_params},"
+             f"block_ids={self.block_ids},"
+             f"num_computed_tokens={self.num_computed_tokens},"
++            f"num_local_cached_tokens={self.num_local_cached_tokens},"
++            f"num_external_cached_tokens={self.num_external_cached_tokens},"
+             f"lora_request={self.lora_request},"
+             f"prompt_embeds_shape={prompt_embeds_shape}"
+             ")"
+@@ -100,6 +114,8 @@ class NewRequestData:
+             f"sampling_params={self.sampling_params},"
+             f"block_ids={self.block_ids},"
+             f"num_computed_tokens={self.num_computed_tokens},"
++            f"num_local_cached_tokens={self.num_local_cached_tokens},"
++            f"num_external_cached_tokens={self.num_external_cached_tokens},"
+             f"lora_request={self.lora_request},"
+             f"prompt_embeds_shape={prompt_embeds_shape}"
+             ")"

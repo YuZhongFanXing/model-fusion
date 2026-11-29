@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JMUSE · Phase 3</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header><div class="brand"><span class="mark">J</span><div><b>JMUSE</b><small>PHASE 3 · TRACE</small></div></div><div id="connection" class="status"><i></i>本地只读</div></header>
+<main>
+  <section class="hero"><p class="eyebrow">CONVERTER · ACTUAL TRACE</p><h1>概率质量<br><em>真实流转</em></h1><p class="sub">仅显示配置的真实 JSONL 请求与真实决策轮次。不会补造 Main 分布、虚构树节点或调用旧推理服务。</p></section>
+  <section class="control card"><div class="picker"><label for="requestSelect">本机真实请求<select id="requestSelect"></select></label><button id="reload" type="button">重新读取</button></div><p id="error" class="error" role="alert" hidden></p><p id="empty" class="empty" hidden>当前真实 trace 中没有请求。</p></section>
+  <section id="result" hidden>
+    <div class="section-head"><div><p class="eyebrow">REQUEST · PAYLOAD</p><h2 id="requestTitle"></h2></div><span id="statusBadge" class="badge"></span></div>
+    <div class="visual card">
+      <nav class="step-nav" aria-label="选择 determination"><button id="stepPrev" type="button" aria-label="上一步">‹</button><input id="stepRange" type="range" min="1" value="1"><button id="stepNext" type="button" aria-label="下一步">›</button><output id="stepLabel" for="stepRange"></output></nav>
+      <div class="summary-grid" id="metrics"></div>
+      <div class="section-head compact"><div><p class="eyebrow">CONVERTER DECISIONS</p><h2>逐轮真实证据</h2></div><span class="small">质量条表示各侧已记录概率质量，非归一化概率</span></div>
+      <div class="round-nav" id="roundNav"></div>
+      <div id="roundPanel"></div>
+      <div class="section-head compact"><div><p class="eyebrow">PAYLOAD · MAIN TOKEN IDS</p><h2>Domain / Base 分布</h2></div><span class="small">仅显示真实捕获值；未捕获 Main 采样概率</span></div>
+      <div id="distribution"></div>
+      <div class="section-head compact"><div><p class="eyebrow">FINAL MASS</p><h2>最终概率质量账本</h2></div></div><div id="ledgers"></div>
+      <details class="raw"><summary>查看本步真实记录（JSON）</summary><pre id="raw"></pre></details>
+    </div>
+  </section>
+</main>
+<footer>JMUSE Fusion · local visualization trace · read-only</footer>
+<script src="/app.js" defer></script>
+</body>
+</html>

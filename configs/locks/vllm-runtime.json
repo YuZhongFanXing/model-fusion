@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "python": {
+    "implementation": "cpython",
+    "version": "3.12.13",
+    "soabi": "cpython-312-x86_64-linux-gnu",
+    "minimum_glibc": "2.31"
+  },
+  "packages": {
+    "torch": "2.11.0+cu129",
+    "transformers": "5.7.0",
+    "vllm": "0.20.1rc1.dev50+g92879e12b.mminfer28"
+  },
+  "cuda": {
+    "torch_runtime": "12.9",
+    "wheel_variant": "cu129"
+  },
+  "wheel": {
+    "filename": "vllm-0.20.1rc1.dev50+g92879e12b.mminfer28-cp312-cp312-linux_x86_64.whl",
+    "sha256": "21490cb93e049d0431cb35e011514f184e583fe77a8e550ecf2d597e937d530d",
+    "tag": "cp312-cp312-linux_x86_64"
+  },
+  "installed_file_sha256": {
+    "vllm/_version.py": "5b3c0702e8a5416cd1dea1c781acb9045d8e3abeec98b6b19faa11d92230a1de",
+    "vllm/config/speculative.py": "13bf418afb7db9db0d41f927b8c15bd08b49bea0c95d323051074aeaef55336e",
+    "vllm/model_executor/models/registry.py": "be25fc687a0f6b5c5d2d7934f4c1f3e7fc702aa7ecf44ef8cb2b0d8e7d52fa7e",
+    "vllm/v1/core/sched/output.py": "f8e91c3145dd78bde3acf722c60cd7e6769837376be3311441eb76c7199bc67c",
+    "vllm/v1/core/sched/scheduler.py": "592fb8c0db03c98a950eacb185c46dcc617389331655a4e1ddff8d54c5e8861f",
+    "vllm/v1/engine/core.py": "3c13669e206b0b085cb260781a5f722b6b16eaa3c85cbc6b63c0e832e55af9a3",
+    "vllm/v1/engine/mm_infer_phase1_hook.py": "95c8393d3d32af2d5997486b3677492ab469e4564cc5cadc47bfdac3b3f5f8e7",
+    "vllm/v1/executor/multiproc_executor.py": "fb35359498f82156b1c2646a4d1202a02977c264609daf066e8f4d560870098c",
+    "vllm/v1/sample/mm_infer_phase1_hook.py": "b95b6fb7c1e18ba9da81662a7783d34039d117d7dc65d4184ee1ada3c4c18c0a",
+    "vllm/v1/sample/sampler.py": "e751bff94a5ba0fa45ddb5b1f04926b0d19d368e6f5601b8d38006a45b033ebd",
+    "vllm/v1/worker/gpu_model_runner.py": "cf413d0de467ec70a1ffc436a0b3aa1af3033c143736d9026f8b6592e8461565",
+    "vllm/v1/worker/mm_infer_phase1_hook.py": "603b38c26a09dfd735d4540c9bbfb3984d308f397a9374f9a614c9a96a0caa89",
+    "vllm/config/compilation.py": "41c5aa3d79810fb830e96ba8ca52c934bea85928675dc2d8aec0c8d0689be500",
+    "vllm/v1/cudagraph_dispatcher.py": "0a247b11809b7fbecab9bbd6eab9d5a40f75ed09e6db8a7a90180eae97d1be1c"
+  }
+}

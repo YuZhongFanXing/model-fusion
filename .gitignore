@@ -1,0 +1,16 @@
+.*
+!.gitignore
+models/
+jerry-fusion/
+var/
+artifacts/vllm/
+182.txt
+
+# Python generated files
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+tokenizer_assets/phase3_scripts/fastcommit*.so
+tokenizer_assets/phase3_scripts/revfm/fmgate*.so
+*.egg-info/
