@@ -3,7 +3,8 @@
 > 本仓库同时包含源码与项目演进说明。代码快照来自 GitLab `jmuse-fusion` 的
 > `feat/dsx-agent-interrupt-256k` 分支提交 `e4ec148c22267d5acad71ddef2b400f16a7d89e7`。
 > 新读者可先看[全貌总览](docs/00-overview.md)、[演进时间轴](docs/01-history.md)、
-> [逐 token 融合机制](docs/02-how-it-works.md)和[当前 API/部署边界](docs/03-current-system.md)。
+> [逐 token 融合机制](docs/02-how-it-works.md)、[vLLM 源码改造教程](docs/04-vllm-collaboration-tutorial.md)
+> 和[当前 API/部署边界](docs/03-current-system.md)。
 
 当前基线使用 **DeepSeek DSX Main + llama.cpp Qwen3.5 Base/Domain**，通过 vLLM 调度和
 Gateway 提供 OpenAI-compatible JSON/SSE 接口。Main 决定最终输出，领域模型通过跨 tokenizer
@@ -63,6 +64,7 @@ bash scripts/stop.sh
 历史与原理可从[全貌总览](docs/00-overview.md)进入。
 
 - [架构与代码导航](docs/project-technical-document.md)
+- [vLLM 多模型协同推理源码教程](docs/04-vllm-collaboration-tutorial.md)
 - [基线指标和验收边界](docs/implementation-summary.md)
 - [OpenCode 接入、测试问题与请求日志](docs/opencode-usage.md)
 - [API 参考](docs/openai-api-reference.md)
