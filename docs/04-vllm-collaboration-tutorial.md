@@ -1,10 +1,10 @@
-# 从 vLLM 源码到三模型逐 token 协同推理
+# 从 vLLM 源码到三模型协同推理 API
 
 [返回 README](../README.md) · [项目总览](00-overview.md) · [现有融合机制](02-how-it-works.md)
 
-这篇教程回答一个具体问题：**同一 Tokenizer 下，如何让 Main、Base、Domain 对同一个前缀评分，再由 Main 选出下一个 token，并正确进入下一步？**先看 vLLM 原本怎样生成一个 token，再逐处加入协同能力。文中的小数组和函数草图是教学示例；带文件链接的补丁与函数才是仓库中的实际实现。
+这篇教程回答一个具体问题：**同一 Tokenizer 下，如何从 vLLM 的单模型生成流程，走到可并发调用的三模型协同推理 API？**先看 vLLM 原本怎样生成一个 token，再接通辅助评分、并行调度、请求隔离和对外接口。单请求连续生成只是中间验收点。文中的小数组和函数草图是教学示例；带文件链接的补丁与函数才是仓库中的实际实现。
 
-源码基准是项目锁定的 vLLM commit [`92879e12b`](https://github.com/vllm-project/vllm/tree/92879e12ba130e12bcc2728939eba86b2644122f)。本仓库保存的是[有序补丁](../patches/vllm/README.md)和项目代码，并未把完整的上游 vLLM 源码复制进来。当前代码快照还包含后续 DSX 与跨 Tokenizer 路径；本教程只追踪同 Tokenizer 的基础闭环，不把后续路径当成这套练习的运行结果。
+源码基准是项目锁定的 vLLM commit [`92879e12b`](https://github.com/vllm-project/vllm/tree/92879e12ba130e12bcc2728939eba86b2644122f)。本仓库保存的是[有序补丁](../patches/vllm/README.md)和项目代码，并未把完整的上游 vLLM 源码复制进来。当前代码快照还包含后续 DSX 与跨 Tokenizer 路径；本教程只追踪同 Tokenizer 的 Phase 1 服务链路。后文的并行优化有独立实现条件，不能从基础补丁推断它已默认开启。
 
 ## 先画出原生的一步生成
 
@@ -181,12 +181,68 @@ open(P) → dispatch(step 1) → fuse → canonical commit(t1)
 
 这一节与全词表练习是两种不同的分数处理边界，不应把全词表 logits 差直接写成当前稀疏路径的公式。进一步的 TFS 细节、跨 Tokenizer 和提速实验分别见[机制说明](02-how-it-works.md)与[演进时间轴](01-history.md)。
 
-## 最后核对五个问题
+## 第六步：将辅助评分变成独立服务
+
+前五步只解释了引擎内部闭环。要让 Main 引擎调用另一组设备上的 Base 和 Domain，还需要跨进程的数据通道。项目把辅助模型放在 Domain Service 中，用 [gRPC 协议](../proto/domain_data_plane.proto)传递请求打开、逐步推进、稀疏差分和中止事件；Main 侧的 [`session.py`](../src/mm_infer/main/session.py)通过 [`gRPC client`](../src/mm_infer/grpc/client.py)调用服务端。服务端的入口位于 [`src/mm_infer/grpc/`](../src/mm_infer/grpc/)。协议文件现在已经演进到后续阶段，阅读时先只跟踪请求、步骤、差分、提交和中止这些基础语义。
+
+```text
+客户端 → Gateway → Main vLLM ── 请求/步骤/提交 ──→ Domain Service
+                          ←── 当前步 SparseDiff ── Base + Domain
+```
+
+辅助服务必须为每个请求保存自己的前缀状态；Main 只提交调度器最终确认的 token，Domain Service 才能按相同前缀推进。网络错误、超时和客户端取消也要传到该请求的中止路径。这里主要新增**项目代码和进程间协议**，无须再给上游 vLLM 添一套 HTTP API；vLLM 侧仍使用前述生命周期、调度和采样钩子。
+
+## 第七步：让三路计算真正重叠，并隔离并发请求
+
+把 `dispatch` 放在 Main 前向之前只是创造了重叠的时间窗。若 Domain Service 内依次调用 Base、Domain，关键路径仍是 `Base → Domain`；若 Main 在 dispatch 后立即阻塞，关键路径又变成 `辅助计算 → Main`。实际并行实现需要两个独立的辅助执行任务，以及 Main 的异步执行：
+
+```text
+同一请求、同一步：
+  Base forward ───────┐
+  Domain forward ─────┼─ 候选 gather / SparseDiff ─┐
+  Main forward ───────┘                            ├─ 采样前融合 → sample
+                                                   └─ 等待点只在融合边界
+```
+
+因此，前文 [`DualVllmTrigger.run_forward`](../src/mm_infer/domain/dual_vllm_runner.py)的顺序调用只能用于理解基础评分；实际并行方案和性能证据见[项目演进](01-history.md)。其关键还包括保留一次前向的候选分数以免重复前向、在 Main GPU 上做稀疏融合，以及按实际资源安排模型。MIG 在当时的配置中用于隔离 Base、Domain 的资源争用；它是部署选择，不是三路协同的语义前提。
+
+并行后，返回顺序不再等于请求顺序。Main 侧必须按 `(request_id, step_id, dispatch_id)` 找回**本次调度**的结果，再映射到当前 batch 的 logits 行；辅助模型驻留的分数也要按 generation 一次性领取。这样，请求 A 的迟到分数不会落到请求 B，步骤 N 的结果不会落到 N+1。前缀缓存和分块 prefill 还要对齐三路已处理 token 的进度：非生成块负责推进状态，真正采样的块才消费 SparseDiff。这些约束由项目的 [`dispatch_hook.py`](../src/mm_infer/vllm_bridge/dispatch_hook.py)及[前缀缓存元数据补丁 `0002`](../patches/vllm/0002-scheduler-prefix-cache-metadata.patch)承接；独立辅助执行与驻留分数版本化属于项目的提速实现，不能只看 `core.py` 的一个 hook 就认为已经完成。
+
+## 第八步：通过 Gateway 提供可调用的 API
+
+引擎能生成 token 还不等于客户端能调用。项目的 [`gateway.py`](../src/mm_infer/api/gateway.py)定义 `/v1/completions` 和 `/v1/chat/completions` 等入口；[`proxy.py`](../src/mm_infer/api/proxy.py)依据 ControlPlane 的模型注册快照解析别名、校验可路由状态，添加内部路由信息，再将请求转交 Main vLLM。入口还要给请求分配或传递 `X-Request-Id`，使 HTTP 请求、Main 会话、Domain 会话与日志能对应起来。相关注册与路由代码在 [`src/mm_infer/control_plane/`](../src/mm_infer/control_plane/)；这些都是**项目服务层代码**，不属于上游 vLLM 的采样补丁。
+
+一次普通聊天请求可按下面的外部形态理解，`fusion-model` 只是示意别名，实际值以部署配置和 `/v1/models` 为准：
+
+```bash
+curl -sS http://127.0.0.1:8100/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -H 'X-Request-Id: tutorial-001' \
+  -d '{"model":"fusion-model","messages":[{"role":"user","content":"你好"}],"max_tokens":16}'
+```
+
+`stream: true` 时，Gateway 要及时逐块转发 Main 的 SSE 输出，并在取消、断连、超时时清理对应会话。JSON 返回、流式输出、`/v1/models`、健康状态、不可用模型的错误和并发容量限制，都属于服务接口的可用性要求。示例端口 `8100` 是早期本地 Gateway 配置；是否能被其他网络访问，取决于监听地址、代理和网络规则，API 路由本身不保证公网可达。现有代码另有后续阶段接口，本节只取基础服务链路。
+
+## 终点：按服务而非单请求验收
+
+| 里程碑 | 最少要证明什么 |
+| --- | --- |
+| 引擎闭环 | 同一前缀评分；Main 采样前融合；最终 token 回传；多轮生成正确 |
+| 并行链路 | Base、Domain、Main 的执行区间重叠，融合前等待正确结果；测到的延迟与串行基线可比较 |
+| 并发隔离 | 两个交错请求的分数、batch 行、前缀和终态互不串用；超时、取消、缓存命中及分块 prefill 正确 |
+| 对外 API | 注册后模型可通过 Gateway JSON/SSE 调用；请求 ID 贯通；路由失败和断连能清理会话 |
+
+早期同模型组合的固定基准在同时改变辅助前向次数、GPU 融合、异步调度、模型放置及缓存等条件后，从 `5.2156` 提升到 `26.9343 token/s`；这是**整条优化链路**的结果，不能只记在“把三路启动为并行”这一项上。具体测试合同和分项结果见[项目演进](01-history.md)。
+
+## 最后核对八个问题
 
 1. 三路前向是否基于完全相同的已提交 token 前缀？
 2. Base、Domain 任务是否在 Main 前向前启动，且 Main 只在采样点等待？
 3. 融合是否落在当前请求的正确 logits 行，并发生在 sampler 之前？
 4. 辅助模型下一轮使用的是调度器最终提交的 Main token，还是各自采样的 token？
 5. 结束、取消、超时与缓存命中时，旧分数和辅助状态是否会被误用于下一轮？
+6. Base 与 Domain 是否真的并发执行，Main 是否只在融合点等待？
+7. 两个请求交错和 batch 重排后，分数与会话是否仍能按版本对应？
+8. Gateway 的 JSON/SSE 请求、路由失败与客户端断连能否走完整生命周期？
 
-能用源码解释这五点，就掌握了同 Tokenizer 协同推理闭环的核心。之后再研究候选优化、GPU 融合和其他模型引擎，会更容易看出每项改动解决的是哪一段问题。
+能用源码解释并验证这八点，才从引擎内的一次生成走到了可调用的同 Tokenizer 协同推理服务。之后再研究跨 Tokenizer 和其他模型引擎，会更容易看出每项改动解决的是哪一段问题。
