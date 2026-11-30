@@ -64,7 +64,7 @@ bash scripts/stop.sh
 历史与原理可从[全貌总览](docs/00-overview.md)进入。
 
 - [架构与代码导航](docs/project-technical-document.md)
-- [vLLM 多模型协同推理与 API 源码教程](docs/04-vllm-collaboration-tutorial.md)
+- [vLLM 源码到多模型协同推理服务教程：原生行为、补丁、并行与 API](docs/04-vllm-collaboration-tutorial.md)
 - [基线指标和验收边界](docs/implementation-summary.md)
 - [OpenCode 接入、测试问题与请求日志](docs/opencode-usage.md)
 - [API 参考](docs/openai-api-reference.md)
