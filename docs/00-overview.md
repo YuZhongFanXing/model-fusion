@@ -38,6 +38,7 @@ flowchart TB
 | 从同 Tokenizer 原型到 DSX API，经历了哪些阶段和弯路？ | [演进时间轴](01-history.md) |
 | 每个 token 如何评分、转换、融合和提交？为什么异步会出错？ | [机制与架构](02-how-it-works.md) |
 | 从 vLLM 源码出发，怎样完成同 Tokenizer 协同推理、并行调度和对外 API？ | [vLLM 源码教程](04-vllm-collaboration-tutorial.md) |
+| DSX + llama.cpp 接入后，如何定位瓶颈并优化逐 token 关键路径？ | [异构引擎加速教程](05-dsx-llama-speed-tutorial.md) |
 | 现在哪套配置能用？API 如何接入？速度和显存数字如何解读？ | [当前基线与边界](03-current-system.md) |
 
 ## 先区分三个时代
