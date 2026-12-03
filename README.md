@@ -66,6 +66,7 @@ bash scripts/stop.sh
 - [架构与代码导航](docs/project-technical-document.md)
 - [vLLM 源码到多模型协同推理服务教程：原生行为、补丁、并行与 API](docs/04-vllm-collaboration-tutorial.md)
 - [DSX + llama.cpp 协同推理加速教程：并行、预取、驻留分数与测速](docs/05-dsx-llama-speed-tutorial.md)
+- [九月以来的工作回顾：提速、跨 Tokenizer、评测与异构引擎服务](docs/06-work-review.md)
 - [基线指标和验收边界](docs/implementation-summary.md)
 - [OpenCode 接入、测试问题与请求日志](docs/opencode-usage.md)
 - [API 参考](docs/openai-api-reference.md)
