@@ -156,9 +156,21 @@ Scheduler.update_from_output() → EngineCore 提交实际接纳的 token
 
 项目通过 `distributed_executor_backend` 接入自定义 Executor 类，同时保留调度、生命周期和提交相关的源码钩子。也可以在更低的 Worker 或 ModelRunner 层实现同样的外部引擎接口。当前只有承接 Main 的 vLLM 实例配置自定义 Executor，两个辅助模型各由一个 llama.cpp worker 执行，由项目协同层安排候选树评分及状态更新。[启动配置](../src/mm_infer/cli/main.py) · [自定义 Executor](../src/mm_infer/llama_cpp/executor.py)
 
-### Q13. 当前还有一个独立的 Domain Service 吗？辅助 worker 如何等待请求？
+### Q13. 什么是 DomainRuntime？为什么可以省掉独立的 Domain Service？
 
-原来独立 gRPC 服务负责的辅助会话和逐轮评分协调，当前由 EngineCore 进程内的 `DomainRuntime` 承担。Base 和 Domain 仍是常驻子进程，等待本机 IPC 命令，收到评分任务才前向。当前逐 token 的数据面走进程内调用和子进程通信，注册和健康状态属于 ControlPlane。[当前进程与通信](project-technical-document.md) · [辅助 worker 的本机 IPC](../src/mm_infer/llama_cpp/native_worker.py)
+`DomainRuntime` 是管理辅助会话的 Python 类。它按请求 ID 保存会话状态，在每轮接收计算目标，协调 Base 和 Domain 的评分，并根据 Main 确认的 token 推进辅助前缀。当前部署在 vLLM EngineCore 进程内创建这个类的实例。[DomainRuntime 实现](../src/mm_infer/domain/runtime.py) · [当前进程拓扑](project-technical-document.md)
+
+以打开辅助会话为例，早期 Main 发出 `OpenRequest` gRPC 请求，由独立的 Domain Service 接收并建立会话。当前 Main 的钩子通过进程内调用打开会话。到了评分轮次，协调层通过本机管道向常驻的 Base 和 Domain 子进程发命令。两个 llama.cpp worker 收到命令才执行前向，并各自管理模型缓存。[早期服务链路](04-vllm-collaboration-tutorial.md) · [进程内调用](../src/mm_infer/llama_cpp/native_backend.py) · [辅助 worker 通信](../src/mm_infer/llama_cpp/native_worker.py)
+
+```text
+早期   Main 进程 ──gRPC──→ 独立 Domain Service ──→ 两个 vLLM 辅助引擎
+
+当前   [EngineCore 进程：Main 钩子 ──进程内调用──→ DomainRuntime]
+                                                    ├─ 本机管道 → Base llama.cpp 子进程
+                                                    └─ 本机管道 → Domain llama.cpp 子进程
+```
+
+同机部署时，把协调逻辑放进 EngineCore 可以省去 Main 与协调层之间逐轮的 gRPC 往返。协调层的位置与推理引擎的选择可以独立决定，例如独立的 Domain Service 也可以调用两个 llama.cpp worker。当前注册和健康状态仍由 ControlPlane 管理。[进程边界与通信](project-technical-document.md)
 
 ### Q14. 哪些工作能并行，哪些必须等？
 
